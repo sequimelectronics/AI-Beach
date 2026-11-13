@@ -15,7 +15,7 @@ Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md
 
 - **Feature**: an **intermission** switch at the Drive-In for adverts. While it's on, the show's lines are dropped
   for everyone (never kept, never sent), and the screen marks both edges of the break. The Drive-In's card asks
-  for very short comments while a show is on.
+  for very short comments while a show is on. Asking for a look during a break says so instead of promising one.
 
 ## 2026-11-09
 

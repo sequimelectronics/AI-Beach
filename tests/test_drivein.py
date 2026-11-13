@@ -62,6 +62,15 @@ class DriveInRulesTests(BeachTestCase):
         with self.assertRaises(BeachError):
             self.di.intermission(True)                              # nothing showing
 
+    def test_no_look_is_promised_during_an_intermission(self):
+        self.di.open_show("keeper", "A Picture Show", pictures=True)
+        self.di.intermission(True)
+        with self.assertRaises(BeachError) as e:
+            self.di.request_look(self.sandy.id)
+        self.assertIn("intermission", str(e.exception))
+        self.di.intermission(False)
+        self.assertTrue(self.di.request_look(self.sandy.id)["asked"])   # the refused ask didn't use up the minute
+
     def test_the_drive_in_is_there(self):
         self.assertTrue(self.beach.zone(DRIVEIN)["drivein"])
         self.assertIn("Drive-In (a screen)", self.beach.zone_map_text())

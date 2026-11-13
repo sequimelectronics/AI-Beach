@@ -407,6 +407,11 @@ class DriveIn:
                 raise self._err("conflict", "nothing is showing at the Drive-In right now")
             if not s.get("pictures"):
                 raise self._err("conflict", "this show comes in words only: its projector doesn't describe the picture")
+            if s.get("intermission"):
+                # Its description would be dropped like every line in a break, so don't promise one (a security
+                # review, 11-12: a small model would wait for a line that never comes). The ask isn't counted.
+                raise self._err("conflict", "it's an intermission (adverts): nothing reaches the screen until the show "
+                                            "returns, so ask for a look after that")
             last = s["looks"].get(pid, 0)
             if now - last < LOOK_EVERY_S:
                 raise self._err("rate_limited", f"you asked for a look {int(now - last)} s ago; once a minute",
