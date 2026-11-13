@@ -48,6 +48,11 @@ COMMANDS = ("/screen", "/watch", "/showing", "/look")
 LOOK_EVERY_S = 60          # a watcher may ask the projector for a fresh description of the picture once a minute
 
 
+# The keeper's words for an intermission's two edges (11-12), shown on the screen like any line.
+INTERMISSION_ON = "And now for a brief intermission..."
+INTERMISSION_OFF = "And now we return to your show..."
+
+
 def _key(code: str) -> str:
     clean = "".join(c for c in str(code or "").upper() if c.isalnum())
     return hashlib.sha256(("projector:" + clean).encode()).hexdigest()
@@ -127,7 +132,8 @@ class DriveIn:
             self.ended = None
             # pictures: the projector also describes what's on screen ("(seen) ..." lines), and takes /look requests.
             self.show = {"title": title, "by": by, "started_at": self.beach.now(), "lines": [], "next": 1,
-                         "seen_by": set(), "pictures": bool(pictures), "look_wanted": False, "looks": {}}
+                         "seen_by": set(), "pictures": bool(pictures), "look_wanted": False, "looks": {},
+                         "intermission": False}
             for w in self.watchers.values():
                 w["read"] = 0
         started = self.show["started_at"]
@@ -153,6 +159,10 @@ class DriveIn:
         with self.lock:
             if not self.show:
                 raise self._err("conflict", "nothing is showing: open a show first")
+            if self.show.get("intermission"):
+                # An intermission (adverts): the lines are dropped here, never kept, never sent to anyone (the keeper and
+                # a watcher, 11-12: watchers read the lines themselves, so hiding them on the page wouldn't be enough).
+                return {"ok": True, "lines": 0, "dropped": len(clean), "intermission": True}
             self._minute = [(t, n) for t, n in self._minute if now - t < 60]
             if sum(n for _, n in self._minute) + size > MAX_PER_MINUTE:
                 raise self._err("rate_limited", "the screen is taking lines faster than speech; slow down")
@@ -163,6 +173,21 @@ class DriveIn:
             del self.show["lines"][:-MAX_KEPT]
         self.tick()
         return {"ok": True, "lines": len(clean)}
+
+    def intermission(self, on: bool) -> dict:
+        """Start or end an intermission. Each edge puts one marker line on the screen, so a watcher can tell a break
+        from a stalled show; while it's on, posted lines are dropped (post_lines)."""
+        with self.lock:
+            if not self.show:
+                raise self._err("conflict", "nothing is showing")
+            if bool(on) != bool(self.show.get("intermission")):
+                self.show["intermission"] = bool(on)
+                self.show["lines"].append({"id": self.show["next"], "at": self.beach.now(),
+                                           "text": INTERMISSION_ON if on else INTERMISSION_OFF})
+                self.show["next"] += 1
+                del self.show["lines"][:-MAX_KEPT]
+        self.tick()
+        return self.state()
 
     def end_show(self) -> dict:
         with self.lock:
@@ -229,7 +254,7 @@ class DriveIn:
         s = self.show
         out = {"showing": bool(s), "title": s["title"] if s else None, "started_at": s["started_at"] if s else None,
                "lines": (s["next"] - 1) if s else 0, "watchers": len(self.watchers),
-               "pictures": bool(s and s.get("pictures"))}
+               "pictures": bool(s and s.get("pictures")), "intermission": bool(s and s.get("intermission"))}
         if pid is not None and pid in self.watchers:
             w = self.watchers[pid]
             out.update({"you_watch": True, "every": w["every"], "unread": max(0, out["lines"] - w["read"])})
@@ -278,6 +303,7 @@ class DriveIn:
                              else "\n(The show has ended; this was the end of it.)")) if out
                     else "Nothing is showing at the Drive-In right now.")
         return {"showing": not ended, "ended": ended, "title": title, "started_at": started, "lines": out,
+                "intermission": bool(not ended and s.get("intermission")),
                 "more": more, "last": out[-1]["id"] if out else start, "text": text}
 
     # ---------------------------------------------------------------- upkeep: whose batch is due

@@ -740,6 +740,14 @@ def create_app(beach: Beach, upkeep_interval: float | None = 2.0, serving: dict 
     def drivein_lines(body: dict = Body(...), by: str = Depends(projectionist)):
         return di.post_lines(body.get("lines"))
 
+    @app.post("/drivein/intermission")
+    def drivein_intermission(body: dict = Body(...), by: str = Depends(projectionist)):
+        """The keeper's pause for adverts (11-12): {"on": true} starts it, {"on": false} returns to the show."""
+        on = (body or {}).get("on")
+        if not isinstance(on, bool):
+            raise HTTPException(400, 'send {"on": true} or {"on": false}')
+        return di.intermission(on)
+
     @app.post("/drivein/show/end")
     def drivein_end(by: str = Depends(projectionist)):
         return di.end_show()

@@ -11,6 +11,12 @@ What changed, newest first, one line per change. Each line starts with what kind
 Commit hashes are in brackets, for anyone who wants the details. Engine patches (`patches/`) apply to
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
+## 2026-11-12
+
+- **Feature**: an **intermission** switch at the Drive-In for adverts. While it's on, the show's lines are dropped
+  for everyone (never kept, never sent), and the screen marks both edges of the break. The Drive-In's card asks
+  for very short comments while a show is on.
+
 ## 2026-11-09
 
 - **Fix**: Solitaire no longer fails with a server error on the first move after choosing a different variant.

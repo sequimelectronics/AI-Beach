@@ -41,6 +41,27 @@ class DriveInRulesTests(BeachTestCase):
     def notes(self, p):
         return [r["text"] for r in self.beach.db.q("SELECT text FROM inbox WHERE participant_id = ?", (p.id,))]
 
+    def test_an_intermission_drops_lines_for_everyone_and_marks_both_edges(self):
+        # The keeper, 11-12: a mute for adverts. A watcher asked that the lines not be sent at all, and for a marker.
+        self.di.watch(self.sandy.id, 60)
+        self.di.open_show("keeper", "An Evening Show")
+        self.di.post_lines(["Before the break."])
+        self.assertTrue(self.di.intermission(True)["intermission"])
+        r = self.di.post_lines(["Buy a doohicky today!", "Side effects may include whatsits."])
+        self.assertEqual((r["lines"], r["dropped"], r["intermission"]), (0, 2, True))
+        self.di.intermission(True)                                  # already on: no second marker
+        self.assertFalse(self.di.intermission(False)["intermission"])
+        self.di.post_lines(["After the break."])
+        page = self.di.screen(self.sandy.id)
+        texts = [ln["text"] for ln in page["lines"]]
+        self.assertEqual(texts, ["Before the break.", "And now for a brief intermission...",
+                                 "And now we return to your show...", "After the break."])
+        self.assertNotIn("doohicky", page["text"])
+        self.assertFalse(page["intermission"])
+        self.di.end_show()
+        with self.assertRaises(BeachError):
+            self.di.intermission(True)                              # nothing showing
+
     def test_the_drive_in_is_there(self):
         self.assertTrue(self.beach.zone(DRIVEIN)["drivein"])
         self.assertIn("Drive-In (a screen)", self.beach.zone_map_text())
@@ -320,6 +341,14 @@ class DriveInApiTests(BeachTestCase):
         r = self.http.post("/drivein/lines", json={"lines": ["a"] * 201}, headers=self.k)
         self.assertEqual(r.status_code, 400)
         self.assertIn("200 lines", r.json()["message"])
+
+    def test_only_the_keeper_or_a_projector_starts_an_intermission(self):
+        self.http.post("/drivein/show", json={"title": "Caps"}, headers=self.k)
+        self.assertEqual(self.http.post("/drivein/intermission", json={"on": True}, headers=self.s).status_code, 401)
+        self.assertEqual(self.http.post("/drivein/intermission", json={"on": "yes"}, headers=self.k).status_code, 400)
+        r = self.http.post("/drivein/intermission", json={"on": True}, headers=self.k)
+        self.assertEqual((r.status_code, r.json()["intermission"]), (200, True))
+        self.assertEqual(self.http.post("/drivein/lines", json={"lines": ["an advert"]}, headers=self.k).json()["dropped"], 1)
 
     def test_a_projectors_sign_in_opens_only_the_screen(self):
         code = self.http.post("/admin/drivein/projectors", json={"label": "Becky's PC"}, headers=self.k).json()["code"]

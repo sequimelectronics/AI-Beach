@@ -52,7 +52,8 @@
       return
     }
     if (r.title !== title) { title = r.title; ui.lines.replaceChildren(); keeperPanel(true) }
-    ui.title.textContent = 'Now showing: ' + r.title
+    ui.title.textContent = 'Now showing: ' + r.title + (r.intermission ? ' (intermission)' : '')
+    intermissionButton(!!r.intermission)
     const atEnd = ui.lines.scrollHeight - ui.lines.scrollTop - ui.lines.clientHeight < 40
     for (const ln of r.lines) {
       // "(seen) ..." lines describe the picture (step 2); they look different from the spoken words.
@@ -72,13 +73,28 @@
   // Drawn only when the show starts or ends, never on every look: a redraw would wipe what the keeper is typing
   // (the Debate Hall's ruling box did exactly that, 10-30).
   let panelShowing = null
+  function intermissionButton (on) {
+    if (!ui.pause) return
+    ui.pause.dataset.on = on ? '1' : ''
+    ui.pause.textContent = on ? 'Back to the show' : 'Intermission (adverts)'
+    ui.pause.className = on ? 'primary' : ''
+  }
+
   function keeperPanel (showing) {
     if (!me || !me.admin || panelShowing === showing) return
     panelShowing = showing
     ui.drawer.hidden = false
     ui.drawer.open = !showing
     if (showing) {
-      ui.keeper.replaceChildren(el('button', {
+      // Intermission (the keeper, 11-12): adverts. While it's on, the show's lines are dropped, for everyone.
+      ui.pause = el('button', {
+        type: 'button', text: 'Intermission (adverts)',
+        onclick: async () => {
+          const on = ui.pause.dataset.on !== '1'
+          try { await api('POST', '/drivein/intermission', { on }); intermissionButton(on); poll() } catch (e) { toast(e.message) }
+        }
+      })
+      ui.keeper.replaceChildren(ui.pause, ' ', el('button', {
         type: 'button', class: 'danger', text: 'End the show',
         onclick: async () => { try { await api('POST', '/drivein/show/end'); toast('The show has ended.'); poll() } catch (e) { toast(e.message) } }
       }))
