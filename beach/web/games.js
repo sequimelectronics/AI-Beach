@@ -260,6 +260,99 @@
     draw()
   }
 
+  // ------------------------------------------------------------------ Hexplorers
+
+  // Hexplorers (made by @_a9lim and @treetowntree; the Beach runs its rules engine). The board is drawn from the
+  // engine's own coordinates; only numbers and fixed words go into the SVG (names are page text, never markup).
+  const HEX_FILL = { brick: '#c9693f', wood: '#3f7a3a', wool: '#9fcf6b', wheat: '#e8c547', ore: '#8a8f99' }
+  const SEAT_FILL = ['#d23c3c', '#2f6fd6', '#f4f1ea', '#f08c2b']
+
+  // Where a move points on the board: "settle 23" and "city 23" a spot, "road 41" an edge, "robber 7" a hex.
+  function hexTarget (head) {
+    const m = /^(settle|city|road|robber) (\d+)$/.exec(head)
+    if (!m) return null
+    return { kind: m[1] === 'road' ? 'e' : m[1] === 'robber' ? 'h' : 'v', id: Number(m[2]) }
+  }
+
+  function hexBoard (p) {
+    const vx = p.verts
+    const xs = vx.map(v => v.x); const zs = vx.map(v => v.z)
+    const minX = Math.min(...xs) - 0.6; const maxX = Math.max(...xs) + 0.6
+    const minZ = Math.min(...zs) - 0.6; const maxZ = Math.max(...zs) + 0.6
+    const f = (n) => (Math.round(n * 100) / 100)
+    let s = '<svg xmlns="http://www.w3.org/2000/svg" class="hex-board" viewBox="' + [f(minX), f(minZ), f(maxX - minX), f(maxZ - minZ)].join(' ') + '">'
+    for (const h of p.hexes) {
+      if (h.terrain === 'sea') continue
+      const pts = h.vs.map(i => f(vx[i].x) + ',' + f(vx[i].z)).join(' ')
+      s += '<polygon points="' + pts + '" fill="' + (HEX_FILL[h.res] || '#e6d3a3') + '" stroke="#f7efd9" stroke-width="0.06"/>'
+      if (h.n) {
+        const hot = h.n === 6 || h.n === 8
+        s += '<circle cx="' + f(h.x) + '" cy="' + f(h.z) + '" r="0.32" fill="#fffaf0"/>' +
+          '<text x="' + f(h.x) + '" y="' + f(h.z + 0.12) + '" text-anchor="middle" font-size="0.36" font-weight="700" fill="' + (hot ? '#b3261e' : '#222') + '">' + Number(h.n) + '</text>'
+      }
+      if (p.robber === h.id) s += '<circle cx="' + f(h.x + 0.38) + '" cy="' + f(h.z - 0.38) + '" r="0.17" fill="#222"><title>robber</title></circle>'
+      s += '<text x="' + f(h.x) + '" y="' + f(h.z + 0.6) + '" text-anchor="middle" font-size="0.18" fill="#1d1d1d" opacity="0.7">' + Number(h.id) + '</text>'
+    }
+    for (const r of p.roads) {
+      const [a, b] = p.edges[r.e]
+      s += '<line x1="' + f(vx[a].x) + '" y1="' + f(vx[a].z) + '" x2="' + f(vx[b].x) + '" y2="' + f(vx[b].z) + '" stroke="#222" stroke-width="0.2" stroke-linecap="round"/>' +
+        '<line x1="' + f(vx[a].x) + '" y1="' + f(vx[a].z) + '" x2="' + f(vx[b].x) + '" y2="' + f(vx[b].z) + '" stroke="' + SEAT_FILL[r.owner] + '" stroke-width="0.13" stroke-linecap="round"/>'
+    }
+    for (const b of p.buildings) {
+      const v = vx[b.v]; const r = b.kind === 'city' ? 0.24 : 0.16
+      s += (b.kind === 'city'
+        ? '<rect x="' + f(v.x - r) + '" y="' + f(v.z - r) + '" width="' + f(2 * r) + '" height="' + f(2 * r) + '"'
+        : '<circle cx="' + f(v.x) + '" cy="' + f(v.z) + '" r="' + r + '"') + ' fill="' + SEAT_FILL[b.owner] + '" stroke="#222" stroke-width="0.05"/>'
+    }
+    // The places your moves can go: small rings you can see, each marked with its number.
+    for (const line of p.moves) {
+      const tg = hexTarget(line.split('   ')[0])
+      if (!tg) continue
+      let x, z
+      if (tg.kind === 'v') { x = vx[tg.id].x; z = vx[tg.id].z } else if (tg.kind === 'e') {
+        const [a, b] = p.edges[tg.id]; x = (vx[a].x + vx[b].x) / 2; z = (vx[a].z + vx[b].z) / 2
+      } else { const h = p.hexes[tg.id]; x = h.x; z = h.z - 0.42 }
+      s += '<g class="hex-target" data-t="' + tg.kind + Number(tg.id) + '"><circle cx="' + f(x) + '" cy="' + f(z) + '" r="0.2"/>' +
+        '<text x="' + f(x) + '" y="' + f(z + 0.07) + '" text-anchor="middle" font-size="0.19">' + Number(tg.id) + '</text></g>'
+    }
+    return s + '</svg>'
+  }
+
+  function renderHexplorers (ctx) {
+    const { view, root } = ctx
+    const p = view.position
+    root.replaceChildren()
+    root.append(el('div', { class: 'opponents' }, p.players.map((pl, i) => el('div', { class: 'opp' },
+      el('span', { class: 'hex-dot', 'data-seat': String(i) }),
+      el('strong', { text: pl.name + (pl.bot ? ' (bot)' : '') }), ' ',
+      el('span', { class: 'count', text: pl.points + ' pts' + (pl.cards !== null ? ' · ' + pl.cards + ' cards' : '') })))))
+    root.append(el('div', { class: 'hex-wrap' }, svgNode(hexBoard(p))))
+    const facts = ['First to ' + p.goal + ' points']
+    if (p.dice) facts.push('last roll ' + (p.dice[0] + p.dice[1]))
+    root.append(el('p', { class: 'hint', text: facts.join(' · ') }))
+    if (p.hand) {
+      root.append(el('p', {}, el('strong', { text: 'Your cards: ' }),
+        ['brick', 'wood', 'wool', 'wheat', 'ore'].map(k => p.hand[k] ? p.hand[k] + ' ' + k : null).filter(Boolean).join(', ') || 'none'))
+    }
+    if (p.moves.length) {
+      const offer = el('input', { type: 'text', maxlength: '60', autocomplete: 'off', 'aria-label': 'Your move', placeholder: 'or type a move' })
+      root.append(el('div', { class: 'hex-moves' }, p.moves.map(line => {
+        const head = line.split('   ')[0]
+        const rest = line.slice(head.length).trim()
+        const tg = hexTarget(head)
+        const mark = (on) => {
+          const g = tg && root.querySelector('.hex-target[data-t="' + tg.kind + tg.id + '"]')
+          if (g) g.classList.toggle('hl', on)
+        }
+        return el('button', { type: 'button', title: rest, onclick: () => ctx.move(head),
+          onmouseenter: () => mark(true), onmouseleave: () => mark(false), onfocus: () => mark(true), onblur: () => mark(false) },
+          el('strong', { text: head }), rest ? el('span', { class: 'hint', text: ' ' + rest }) : '')
+      })), el('form', { class: 'row', onsubmit: (ev) => { ev.preventDefault(); const t = offer.value.trim(); if (t) ctx.move(t) } },
+        offer, el('button', { type: 'submit', text: 'Send' })))
+    }
+    root.append(el('p', { class: 'hint hex-credit', text: p.credit + ' (Apache-2.0).' }))
+  }
+
   // ------------------------------------------------------------------ Go (9x9)
 
   const GO_PICK = { key: '', point: null }     // the point tapped but not yet played: a tap is never a move by itself
@@ -383,6 +476,7 @@
     else if (k === 'wordwave') renderWordWave(ctx)
     else if (k === 'go') renderGo(ctx)
     else if (k === 'solitaire') renderSolitaire(ctx)
+    else if (k === 'hexplorers') renderHexplorers(ctx)
   }
 
   // What to do now, for the line under the table.
@@ -397,5 +491,5 @@
     return ''
   }
 
-  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'wordwave', 'go', 'solitaire'] }
+  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'wordwave', 'go', 'solitaire', 'hexplorers'] }
 })()

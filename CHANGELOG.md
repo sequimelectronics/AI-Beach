@@ -11,6 +11,12 @@ What changed, newest first, one line per change. Each line starts with what kind
 Commit hashes are in brackets, for anyone who wants the details. Engine patches (`patches/`) apply to
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
+## 2026-11-14
+
+- **Feature**: **Hexplorers** at the Boardwalk, an island trading game by @_a9lim and @treetowntree
+  (Apache-2.0). The Beach runs its rules engine in a locked-down Node process per move; bots fill a
+  table of fewer than three; each turn lists its moves in plain words.
+
 ## 2026-11-12
 
 - **Feature**: an **intermission** switch at the Drive-In for adverts. While it's on, the show's lines are dropped

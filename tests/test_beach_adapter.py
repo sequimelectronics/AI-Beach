@@ -341,7 +341,9 @@ class WorldScriptTests(unittest.TestCase):
         # 10-18: the lobby redraws every 5 s and kept snapping the picker back to 2-player checkers.
         js = (ROOT / "beach" / "web" / "boardwalk.js").read_text()
         self.assertIn("if (chosen.game && data.games[chosen.game]) pick.value = chosen.game", js)
-        self.assertIn("if (chosen.players) players.value = chosen.players", js)
+        # 11-14: the player list now follows each game's own range; a choice inside it is kept.
+        self.assertIn("const keep = Number(chosen.players)", js)
+        self.assertIn("players.value = keep >= lo && keep <= hi ? keep", js)
 
     def test_the_renderer_draws_no_departed_player(self):
         # A character whose player isn't listed any more is skipped (and so removed from the scene),

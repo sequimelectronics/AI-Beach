@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 Becky Northaven and the AI-Beach contributors
+"""Hexplorers: the engine runs only as the reviewed file, under its limits; the words a small model reads; bots fill
+seats; moves by letter or line; hidden hands stay hidden. The engine tests need AI_BEACH_NODE (or Node at its usual
+place on Windows) and are skipped without it."""
+
+import json
+import os
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from beach.games import GAMES, IllegalMove
+from beach.games import hexplorers as hx
+
+NODE = os.environ.get("AI_BEACH_NODE") or (r"C:\Program Files\nodejs\node.exe"
+                                           if Path(r"C:\Program Files\nodejs\node.exe").is_file() else "")
+
+
+class GuardTests(unittest.TestCase):
+    def test_only_the_reviewed_engine_runs(self):
+        with mock.patch.object(hx, "ENGINE_SHA256", "0" * 64):
+            with self.assertRaises(hx.EngineError) as e:
+                hx.call({"op": "view"})
+        self.assertIn("isn't the reviewed one", str(e.exception))
+
+    def test_node_must_be_named_by_full_path(self):
+        for bad in ("", "node", "node.exe"):
+            with mock.patch.dict(os.environ, {hx.NODE_ENV: bad}):
+                with self.assertRaises(hx.EngineError):
+                    hx._node()
+
+    def test_a_request_too_large_is_refused_before_anything_starts(self):
+        with mock.patch.object(hx, "MAX_REQUEST", 10):
+            with self.assertRaises(hx.EngineError) as e:
+                hx.call({"op": "view", "state": {"x": "y" * 20}})
+        self.assertIn("too large", str(e.exception))
+
+    def test_counts_and_dice_never_share_a_shape(self):
+        self.assertEqual(hx._cards({"wood": 1, "wheat": 2}), "1 wood, 2 wheat")
+        g = {"board": {"hexes": [{"terrain": "forest", "numbers": [6]}]}, "robberHex": None}
+        self.assertEqual(hx._hex_words(g, 0), "wood (rolls on 6)")
+        self.assertEqual(hx._parse_cards("2 sheep 1 grain"), {"brick": 0, "wood": 0, "wool": 2, "wheat": 1, "ore": 0})
+        with self.assertRaises(IllegalMove):
+            hx._parse_cards("1 doohicky")
+
+
+@unittest.skipUnless(NODE, "Node isn't installed here (set AI_BEACH_NODE)")
+class EngineTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.env = mock.patch.dict(os.environ, {hx.NODE_ENV: NODE})
+        cls.env.start()
+        cls.g = GAMES["hexplorers"]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.env.stop()
+
+    def test_one_player_gets_two_bots_and_moves_by_letter_or_line(self):
+        s = self.g.new({"players": 1, "seed": 7})
+        s["names"] = ["Sandy"]
+        self.assertEqual((s["humans"], s["bots"], self.g.seat_count(s)), (1, 2, 1))
+        self.assertEqual(self.g.to_move(s), 0)                     # bots go by themselves until it's Sandy's turn
+        text = self.g.text(s, 0)
+        self.assertIn("First to 8 wins", text)
+        self.assertIn("rolls on", text)
+        self.assertIn("Anything you say without /play goes to the table as talk", text)
+        first = self.g.legal_moves(s)[0]
+        s, info = self.g.play(s, first)                             # the line as written
+        self.assertTrue(self.g.legal_moves(s)[0].startswith("road"))
+        s, _ = self.g.play(s, "/play a") if len(self.g.legal_moves(s)) <= 26 else self.g.play(s, self.g.legal_moves(s)[0])
+        self.assertIn("Sandy settled spot", " ".join(" ".join(i["all"]) for i in s["story"]))
+
+    def test_a_refused_move_says_so(self):
+        s = self.g.new({"players": 1, "seed": 7})
+        for bad in ("fly to the moon", "road 999", "settle"):
+            with self.assertRaises(IllegalMove):
+                self.g.play(s, bad)
+
+    def test_others_hands_and_the_dice_stream_stay_hidden(self):
+        s = self.g.new({"players": 2, "seed": 11})
+        for _ in range(60):                                         # play into the game, taking first moves
+            seat = self.g.to_move(s)
+            if seat is None:
+                break
+            moves = self.g.legal_moves(s)
+            pick = "end" if "end" in moves and len(moves) > 1 and moves[0].startswith("offer") else moves[0]
+            if pick.startswith("discard"):
+                hand = s["g"]["players"][seat]["hand"]
+                need, parts = int(pick.split()[1]), []
+                for k, n in hand.items():
+                    take = min(n, need)
+                    if take:
+                        parts.append(f"{take} {k}")
+                        need -= take
+                pick = "discard " + " ".join(parts)
+            if pick.startswith("offer"):
+                pick = "end"
+            s, _ = self.g.play(s, pick)
+        v = self.g.view(s, 0)
+        self.assertIsNone(v["players"][0]["cards"])               # your own cards come as your hand
+        self.assertIsInstance(v["players"][1]["cards"], int)        # the others: a count only
+        seen = json.dumps(v)
+        self.assertNotIn("rngState", seen)
+        self.assertNotIn('"hand": {"brick"', json.dumps(v["players"]))
+        self.assertIn("@_a9lim and @treetowntree", v["credit"])
+
+    def test_the_card_credits_the_makers_and_fits(self):
+        card = self.g.card(3)
+        self.assertIn("@_a9lim and @treetowntree", card)
+        self.assertLess(len(card), 1400)
+
+
+if __name__ == "__main__":
+    unittest.main()

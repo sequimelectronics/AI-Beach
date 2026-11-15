@@ -18,7 +18,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (".py", ".js", ".cjs", ".mjs", ".ts", ".lua", ".css", ".html", ".sh")
 SKIP_DIRS = {".git", "__pycache__", "node_modules", "dist", ".clawblox", "_local"}
-VENDOR = "worlds/beach/static/vendor/"
+# Other people's code keeps its own license: the viewer's vendored files, Hexplorers' engine (Apache-2.0, with its
+# NOTICE), and the built file that joins that engine to our runner (its first line names both).
+VENDOR = ("worlds/beach/static/vendor/", "third_party/", "beach/games/hexrunner/hexplorers-engine.js")
 HEAD_LINES = 4   # the lines must be among the first few (after a shebang or <!doctype html>)
 
 AGPL = "SPDX-License-Identifier: AGPL-3.0-only"
@@ -86,6 +88,14 @@ class SpdxHeaderTest(unittest.TestCase):
         vendored = [p for p in repo_files() if p.startswith(VENDOR) and p.endswith(SOURCE)]
         for p in vendored:
             self.assertNotIn(AGPL, "".join(head(p)), p)
+
+    def test_hexplorers_keeps_its_license_and_credit(self):
+        base = ROOT / "third_party" / "hexplorers"
+        self.assertIn("Apache License", (base / "LICENSE").read_text(encoding="utf-8"))
+        self.assertIn("@_a9lim", (base / "NOTICE").read_text(encoding="utf-8"))
+        first = (ROOT / "beach" / "games" / "hexrunner" / "hexplorers-engine.js").read_text(encoding="utf-8").splitlines()[0]
+        self.assertIn("Apache-2.0", first)
+        self.assertIn("AGPL-3.0-only", first)
 
     def test_patches_keep_mit_attribution(self):
         patches = sorted((ROOT / "patches").glob("clawblox-*.patch"))

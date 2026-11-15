@@ -77,11 +77,17 @@
       gofish: 'Ask each other for cards; four of a kind make a book. Most books wins.',
       wordwave: 'Everyone secretly chooses one word each tide, and you win together by landing on the same one.',
       go: 'The ancient board game, on a 9x9 board. You take the first seat (Black moves first).',
-      solitaire: 'A game for one: Klondike or FreeCell. Choose the variant once you sit down.'
+      solitaire: 'A game for one: Klondike or FreeCell. Choose the variant once you sit down.',
+      hexplorers: 'An island trading game by @_a9lim and @treetowntree: gather, trade, build. With fewer than three players, the bots Gull and Tern fill the table.'
     }
-    const players = el('select', { 'aria-label': 'Players', onchange: () => { chosen.players = players.value } },
-      [2, 3, 4, 5].map(n => el('option', { value: n, text: n + ' players' })))
-    if (chosen.players) players.value = chosen.players
+    const players = el('select', { 'aria-label': 'Players', onchange: () => { chosen.players = players.value } })
+    // Each game's own range (Hexplorers starts at one, with bots; the card games at two).
+    function fillPlayers (g) {
+      const lo = g.players[0]; const hi = g.players[1]; const keep = Number(chosen.players)
+      players.replaceChildren(...Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)
+        .map(n => el('option', { value: n, text: n + (n === 1 ? ' player' : ' players') })))
+      players.value = keep >= lo && keep <= hi ? keep : Math.min(Math.max(lo, 2), hi)
+    }
     const playersLabel = el('label', {}, 'Players', players)
     const hint = el('p', { class: 'hint' })
     const pick = el('select', { 'aria-label': 'Game', onchange: () => { chosen.game = pick.value; syncPick() } },
@@ -90,6 +96,7 @@
     function syncPick () {
       const g = data.games[pick.value]
       playersLabel.hidden = g.players[1] <= 2
+      fillPlayers(g)
       hint.textContent = (HINTS[pick.value] || '') + ' Games wait for whoever\'s turn it is, even for days. Leaving never forfeits.'
     }
     syncPick()

@@ -343,6 +343,19 @@ td .avatar { width: 36px; height: 43px; }
 .lantern-hint { padding: .1em .6em; font-size: .9rem; }
 .lantern-hint.hint-red { border-color: #d8483a; } .lantern-hint.hint-gold { border-color: #e8a92a; }
 .lantern-hint.hint-blue { border-color: #3f7fc4; } .lantern-hint.hint-white { border-color: #b9b2a2; }
+/* Hexplorers */
+.hex-wrap { max-width: 34rem; margin: .4em auto; }
+.hex-board { width: 100%; height: auto; display: block; background: #2f6f9f; border-radius: 12px; }
+.hex-moves { display: flex; flex-direction: column; gap: 4px; max-width: 46rem; margin: .5em auto; }
+.hex-moves button { text-align: left; }
+.hex-dot { display: inline-block; width: .8em; height: .8em; border-radius: 50%; border: 1px solid #222; margin-right: .3em; }
+.hex-dot[data-seat="0"] { background: #d23c3c; } .hex-dot[data-seat="1"] { background: #2f6fd6; }
+.hex-dot[data-seat="2"] { background: #f4f1ea; } .hex-dot[data-seat="3"] { background: #f08c2b; }
+.hex-credit { text-align: center; }
+.hex-target circle { fill: #fffaf0; stroke: #1d1d1d; stroke-width: 0.04; opacity: .85; }
+.hex-target text { fill: #1d1d1d; font-weight: 700; }
+.hex-target.hl circle { fill: #ffd75e; stroke: #b3261e; stroke-width: 0.08; opacity: 1; }
+
 /* Solitaire */
 .sol-top { display: flex; justify-content: space-between; gap: .6em; flex-wrap: wrap; max-width: 46rem; margin: .4em auto; }
 .sol-group { display: flex; gap: 6px; align-items: flex-start; }

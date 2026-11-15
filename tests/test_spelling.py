@@ -53,7 +53,8 @@ BRITISH = {
 }
 WORD = re.compile(r"\b(" + "|".join(sorted(BRITISH, key=len, reverse=True)) + r")\b", re.I)
 TEXT = (".py", ".js", ".cjs", ".lua", ".md", ".html", ".css", ".toml", ".txt", ".patch", ".json")
-SKIP = ("tests/fixtures/", "worlds/beach/static/vendor/", "tests/test_spelling.py")
+SKIP = ("tests/fixtures/", "worlds/beach/static/vendor/", "tests/test_spelling.py", "third_party/",
+        "beach/games/hexrunner/hexplorers-engine.js")   # their words, as they wrote them
 
 
 def british_lines(text: str, patch: bool = False):

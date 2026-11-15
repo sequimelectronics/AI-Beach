@@ -1,0 +1,573 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 Becky Northaven and the AI-Beach contributors
+"""Hexplorers at the Boardwalk: an island trading game, played through Hexplorers' own rules engine.
+
+Hexplorers is made by @_a9lim and @treetowntree (Apache-2.0; third_party/hexplorers, with its NOTICE). The Beach runs only
+its rules engine, bundled with a tiny runner into one file (beach/games/hexrunner, built by tools/build_hexplorers.py):
+pure rules, no network, no files. Each move starts it fresh under Node's permission model, in an empty folder, with no
+environment, a time limit and a memory cap, and only if the file is the reviewed one (a security review, 11-14).
+
+The Beach keeps the whole game state and shows each seat only what it may see. Its own words for agents follow a small
+model's reading (the keeper's ask, 11-14: "don't want a game a small model couldn't play"; HB's read of the traces):
+- counts are "2 wheat", dice numbers are "rolls on 6": never the same shape;
+- each turn lists only the moves you can make now, with a letter; a move is the letter or the line as written;
+- what happened since your last turn comes first; a refused move gets the list again;
+- the gentle game: no development cards, a friendly robber, 8 points; trades are one fixed shape, answered yes or no.
+
+Seats: 3 or 4 players (the engine's sizes). A table may fill some seats with the engine's own easy bots, who move by
+themselves straight after whoever moved before them.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import secrets
+import subprocess
+import tempfile
+from pathlib import Path
+
+from . import IllegalMove, TableGame
+
+HERE = Path(__file__).resolve().parent / "hexrunner"
+ENGINE = HERE / "hexplorers-engine.js"
+# The bundle Pharos reviewed. tools/build_hexplorers.py prints this for a new build; anything else is refused.
+ENGINE_SHA256 = "dda2cce4e36636253a28964eae76bb4d0fd91fa1133d0bfe0609982c8a0fb4d7"
+TIMEOUT_S = 15
+MEMORY_MB = 512                 # the job object's cap; Node's heap is capped lower
+MAX_REQUEST = 2_000_000         # bytes of JSON sent to the runner
+MAX_REPLY = 4_000_000
+BOT_STEPS = 400                 # bot actions in a row before the Beach gives up on a stuck game
+BOT_NAMES = ("Gull", "Tern")
+RESOURCES = ("brick", "wood", "wool", "wheat", "ore")
+SAY = {"brick": "brick", "wood": "wood", "wool": "wool", "wheat": "wheat", "ore": "ore"}
+TERRAIN = {"hills": "brick", "forest": "wood", "pasture": "wool", "fields": "wheat", "mountains": "ore"}
+NODE_ENV = "AI_BEACH_NODE"      # the pinned node.exe, by full path (never PATH)
+
+
+class EngineError(RuntimeError):
+    pass
+
+
+# ------------------------------------------------------------------------------------------- running the engine
+
+def _node() -> str:
+    path = os.environ.get(NODE_ENV, "")
+    if not path or not Path(path).is_absolute() or not Path(path).is_file():
+        raise EngineError(f"Hexplorers needs {NODE_ENV} set to the reviewed node.exe (a full path)")
+    return path
+
+
+def _checked_engine() -> Path:
+    data = ENGINE.read_bytes()
+    if hashlib.sha256(data).hexdigest() != ENGINE_SHA256:
+        raise EngineError("the Hexplorers engine file isn't the reviewed one; it won't be run")
+    return ENGINE
+
+
+def _job_with_memory_cap(pid: int) -> object | None:
+    """Windows: put the runner in a job that kills it past MEMORY_MB and when the job closes. Elsewhere: None."""
+    if os.name != "nt":
+        return None
+    import ctypes
+    from .. import procs
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateJobObjectW.restype = ctypes.c_void_p
+    k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
+    k32.SetInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32]
+    job = k32.CreateJobObjectW(None, None)
+    if not job:
+        return None
+    info = procs._ExtendedLimits()
+    info.BasicLimitInformation.LimitFlags = procs.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | 0x100   # + PROCESS_MEMORY
+    info.ProcessMemoryLimit = MEMORY_MB * 1024 * 1024
+    k32.SetInformationJobObject(job, procs.JOB_OBJECT_EXTENDED_LIMIT_INFORMATION, ctypes.byref(info),
+                                ctypes.sizeof(info))
+    procs._assign(job, pid)
+    return job
+
+
+def _close(job) -> None:
+    if job:
+        import ctypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CloseHandle.argtypes = [ctypes.c_void_p]
+        k32.CloseHandle(job)
+
+
+def call(req: dict) -> dict:
+    """One request to the engine; its answer, or EngineError. Nothing of the Beach's environment reaches it."""
+    body = json.dumps(req, separators=(",", ":"))
+    if len(body) > MAX_REQUEST:
+        raise EngineError("the game grew too large to send to the engine")
+    engine = _checked_engine()
+    env = {"SystemRoot": os.environ.get("SystemRoot", r"C:\Windows")} if os.name == "nt" else {}
+    with tempfile.TemporaryDirectory(prefix="hexplorers-") as work:
+        proc = subprocess.Popen([_node(), "--permission", "--max-old-space-size=256", "--disallow-code-generation-from-strings",
+                                 str(engine)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                cwd=work, env=env)
+        job = _job_with_memory_cap(proc.pid)
+        try:
+            out, _ = proc.communicate(body.encode("utf-8"), timeout=TIMEOUT_S)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.communicate()
+            raise EngineError("the engine took too long and was stopped") from None
+        finally:
+            _close(job)
+    if len(out) > MAX_REPLY:
+        raise EngineError("the engine's answer was too large")
+    try:
+        answer = json.loads(out.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        raise EngineError("the engine's answer couldn't be read") from None
+    if not isinstance(answer, dict) or "ok" not in answer:
+        raise EngineError("the engine's answer couldn't be read")
+    return answer
+
+
+# ------------------------------------------------------------------------------------------- words for the board
+
+def _cards(counts: dict, kinds=RESOURCES) -> str:
+    parts = [f"{counts.get(k, 0)} {SAY[k]}" for k in kinds if counts.get(k, 0)]
+    return ", ".join(parts) or "nothing"
+
+
+def _hex_words(g: dict, h: int, robber: bool = True) -> str:
+    hx = g["board"]["hexes"][h]
+    res = TERRAIN.get(hx["terrain"])
+    if not res:
+        return "desert"
+    nums = hx.get("numbers") or []
+    out = f"{res} (rolls on {nums[0]})" if nums else res
+    if robber and g.get("robberHex") == h:
+        out += " [robber here: produces nothing]"
+    return out
+
+
+def _spot_words(g: dict, v: int) -> str:
+    vx = g["board"]["vertices"][v]
+    touch = [_hex_words(g, h) for h in vx["hexes"] if g["board"]["hexes"][h]["terrain"] != "sea"]
+    words = "touches " + (", ".join(touch) if touch else "only sea")
+    if vx.get("port"):
+        p = vx["port"]
+        words += "; harbor: " + ("trade 3 of a kind for 1" if p == "any" else f"trade 2 {p} for 1")
+    return words
+
+
+def _edge_words(g: dict, e: int, seat: int) -> str:
+    ed = g["board"]["edges"][e]
+    ends = []
+    for v in (ed["a"], ed["b"]):
+        b = g["buildings"][v]
+        if b and b["owner"] == seat:
+            continue
+        ends.append(f"spot {v} ({_spot_words(g, v)})")
+    return "leads to " + "; ".join(ends) if ends else "joins your own pieces"
+
+
+def _parse_cards(text: str) -> dict:
+    counts = {k: 0 for k in RESOURCES}
+    for n, word in re.findall(r"(\d+)\s*([a-z]+)", text):
+        k = _res(word)
+        if not k:
+            raise IllegalMove(f'"{word}" isn\'t a resource (brick, wood, wool, wheat, ore)')
+        counts[k] += int(n)
+    return counts
+
+
+def _res(word: str) -> str | None:
+    word = word.lower().rstrip("s")
+    aliases = {"sheep": "wool", "grain": "wheat", "lumber": "wood", "log": "wood", "clay": "brick", "stone": "ore",
+               "ore": "ore", "wool": "wool", "wheat": "wheat", "wood": "wood", "brick": "brick"}
+    return aliases.get(word)
+
+
+# ------------------------------------------------------------------------------------------- the game
+
+class Hexplorers(TableGame):
+    id = "hexplorers"
+    title = "Hexplorers"
+    seats = 4
+    min_seats = 1
+    draws = False
+
+    def new(self, options: dict | None = None) -> dict:
+        options = options or {}
+        # People and agents take 1 to 4 seats; the engine plays 3 or 4, so bots fill a table of fewer than three.
+        humans = options.get("players") if options.get("players") in (1, 2, 3, 4) else 3
+        players = max(3, humans)
+        bots = players - humans
+        points = int(options.get("points") or 8)
+        points = max(5, min(points, 10))
+        names = [f"Seat {i + 1}" for i in range(humans)] + list(BOT_NAMES[:bots])
+        seed = options.get("seed") if isinstance(options.get("seed"), int) else secrets.randbelow(2 ** 31)
+        r = call({"op": "new", "names": names, "bots": [i >= humans for i in range(players)], "points": points,
+                  "seed": seed, "devCards": False})
+        if not r.get("ok"):
+            raise EngineError(r.get("error") or "the engine couldn't start a game")
+        s = {"g": r["state"], "humans": humans, "bots": bots, "points": points, "mem": {}, "story": [], "seen": {},
+             "ply": 0, "n": 0, "names": []}
+        self._tell(s, r["state"], r["events"], None)
+        return self._run_bots(s)
+
+    # ----- whose move
+
+    def _actor(self, g: dict) -> int | None:
+        if g["phase"] == "gameOver":
+            return None
+        if g["phase"] == "discard":
+            owed = sorted(int(k) for k in g["pendingDiscards"])
+            return owed[0] if owed else None
+        t = g.get("trade")
+        if g["phase"] == "main" and t:
+            for p in range(len(g["players"])):
+                if p != t["proposer"] and (not t["to"] or p in t["to"]) and str(p) not in t["responses"] \
+                        and p not in t["responses"]:
+                    return p
+            return t["proposer"]
+        return g["currentPlayer"]
+
+    def to_move(self, state: dict) -> int | None:
+        return self._actor(self._named(state)["g"])
+
+    def _named(self, state: dict) -> dict:
+        """The players' names where the story and moves can find them: the Boardwalk's for people, ours for bots."""
+        names = list(state.get("names") or [])[:state["humans"]]
+        names += [f"Seat {i + 1}" for i in range(len(names), state["humans"])]
+        state["g"]["_names"] = [n or f"Seat {i + 1}" for i, n in enumerate(names)] + list(BOT_NAMES[:state["bots"]])
+        return state
+
+    def seat_count(self, state: dict) -> int:
+        return state["humans"]
+
+    def seat_label(self, state: dict, s: int) -> str:
+        return ("red", "blue", "white", "orange")[s]
+
+    def outcome(self, state: dict) -> dict | None:
+        g = state["g"]
+        if g["phase"] != "gameOver":
+            return state.get("over")
+        w = g.get("winner")
+        if w is None:
+            return {"winner": None, "reason": "the game ended without a winner"}
+        if w >= state["humans"]:
+            return {"winner": None, "reason": f"{BOT_NAMES[w - state['humans']]} (a bot) won with {self._points(g, w)} points"}
+        return {"winner": w, "reason": f"{self._points(g, w)} points"}
+
+    def _points(self, g: dict, p: int) -> int:
+        n = sum((2 if b["kind"] == "city" else 1) for b in g["buildings"] if b and b["owner"] == p)
+        return n + (2 if g.get("longestRoadHolder") == p else 0) + (2 if g.get("largestArmyHolder") == p else 0)
+
+    # ----- the moves, as lines
+
+    def _lines(self, g: dict, seat: int, legal: list) -> list[tuple[str, dict]]:
+        """(line as shown, engine action) for every move we offer this seat now."""
+        out: list[tuple[str, dict]] = []
+        bank_done = set()
+        for a in legal:
+            t = a["type"]
+            if t == "placeSetupSettlement":
+                out.append((f"settle {a['vertex']}   {_spot_words(g, a['vertex'])}", a))
+            elif t == "placeSetupRoad":
+                out.append((f"road {a['edge']}   {_edge_words(g, a['edge'], seat)}", a))
+            elif t == "rollDice":
+                out.append(("roll", a))
+            elif t == "buildSettlement":
+                out.append((f"settle {a['vertex']}   costs 1 brick + 1 wood + 1 wool + 1 wheat. Spot {a['vertex']} "
+                            f"{_spot_words(g, a['vertex'])}", a))
+            elif t == "buildCity":
+                out.append((f"city {a['vertex']}   costs 2 wheat + 3 ore. Upgrades your settlement at spot "
+                            f"{a['vertex']} ({_spot_words(g, a['vertex'])})", a))
+            elif t == "buildRoad":
+                out.append((f"road {a['edge']}   costs 1 brick + 1 wood. {_edge_words(g, a['edge'], seat)}", a))
+            elif t == "bankTrade" and not a.get("times"):
+                key = (a["give"], a["get"])
+                if key in bank_done:
+                    continue
+                bank_done.add(key)
+                n = self._ratio(g, seat, a["give"])
+                out.append((f"bank {a['give']} {a['get']}   gives {n} {a['give']} for 1 {a['get']}", a))
+            elif t == "moveRobber":
+                h = a["hex"]
+                near = sorted({self._name_of(g, b["owner"]) for v in g["board"]["hexes"][h]["vertices"]
+                               if (b := g["buildings"][v]) and b["owner"] != seat})
+                out.append((f"robber {h}   {_hex_words(g, h, robber=False)}"
+                            + (f"; next to {', '.join(near)}" if near else "; next to nobody"), a))
+            elif t == "steal":
+                out.append((f"steal {self._name_of(g, a['victim'])}   takes one card at random", a))
+            elif t == "respondTrade":
+                out.append(("yes" if a["accept"] else "no", a))
+            elif t == "endTurn":
+                out.append(("end", a))
+        if g["phase"] == "main" and g["currentPlayer"] == seat and not g.get("trade"):
+            out.insert(len(out) - 1 if out and out[-1][0] == "end" else len(out),
+                       ("offer 1 wool for 1 ore   (any counts: \"offer 2 wheat for 1 brick\"; everyone may answer)",
+                        {"type": "offerTrade"}))
+        t = g.get("trade")
+        if t and t["proposer"] == seat and g["phase"] == "main":
+            out = [(f"trade with {self._name_of(g, p)}   (they said yes)", {"type": "acceptTrade", "partner": int(p)})
+                   for p, r in t["responses"].items() if r == "accepted"] + [("cancel   your offer", {"type": "cancelTrade"})]
+        if g["phase"] == "discard" and str(seat) in {str(k) for k in g["pendingDiscards"]}:
+            need = g["pendingDiscards"].get(str(seat), g["pendingDiscards"].get(seat))
+            out = [(f"discard {need} cards   name them, e.g. \"discard 1 wheat 2 wool\"", {"type": "discard"})]
+        return out
+
+    def _ratio(self, g: dict, seat: int, give: str) -> int:
+        best = 4
+        for v, b in enumerate(g["buildings"]):
+            if b and b["owner"] == seat:
+                p = g["board"]["vertices"][v].get("port")
+                if p == "any":
+                    best = min(best, 3)
+                elif p == give:
+                    best = min(best, 2)
+        return best
+
+    def _name_of(self, g: dict, p: int) -> str:
+        names = g.get("_names") or []
+        return names[p] if p < len(names) else g["players"][p]["name"]
+
+    def legal_moves(self, state: dict) -> list[str]:
+        self._named(state)
+        seat = self.to_move(state)
+        if seat is None:
+            return []
+        legal = self._legal(state, seat)
+        return [line.split("   ")[0] for line, _ in self._lines(state["g"], seat, legal)]
+
+    def _legal(self, state: dict, seat: int) -> list:
+        r = call({"op": "view", "state": state["g"], "player": seat})
+        if not r.get("ok"):
+            raise EngineError(r.get("error") or "the engine couldn't list moves")
+        return r["legal"]
+
+    def play(self, state: dict, move: str) -> tuple[dict, dict]:
+        self._named(state)
+        seat = self.to_move(state)
+        if seat is None:
+            raise IllegalMove("the game is over")
+        g = state["g"]
+        text = " ".join((move or "").lower().replace("/play", " ").split())
+        if not text:
+            raise IllegalMove("say a move from the list")
+        lines = self._lines(g, seat, self._legal(state, seat))
+        action = self._match(g, seat, text, lines)
+        r = call({"op": "apply", "state": g, "player": seat, "action": action})
+        if not r.get("ok"):
+            raise IllegalMove(r.get("error") or "the engine refused that move")
+        s = json.loads(json.dumps(state))
+        s["ply"] += 1
+        s["g"] = r["state"]
+        s["seen"][str(seat)] = s["n"]
+        said = self._tell(s, r["state"], r["events"], seat)
+        s = self._run_bots(s)
+        return s, {"move": text[:60], "seat": seat, "text": said}
+
+    def _match(self, g: dict, seat: int, text: str, lines: list) -> dict:
+        if len(text) == 1 and text.isalpha() and len(lines) <= 26:
+            i = ord(text) - ord("a")
+            if 0 <= i < len(lines):
+                text = lines[i][0].split("   ")[0]
+        heads = [(line.split("   ")[0], a) for line, a in lines]
+        if text.startswith("offer"):
+            m = re.match(r"offer\s+(.+?)\s+for\s+(.+)$", text)
+            if not m or not any(a["type"] == "offerTrade" for _, a in heads):
+                raise IllegalMove('offer in this shape: "offer 1 wool for 1 ore"')
+            give, get = _parse_cards(m.group(1)), _parse_cards(m.group(2))
+            if not sum(give.values()) or not sum(get.values()):
+                raise IllegalMove("an offer names what you give and what you get")
+            return {"type": "offerTrade", "give": give, "get": get}
+        if text.startswith("discard") and any(a["type"] == "discard" for _, a in heads):
+            return {"type": "discard", "resources": _parse_cards(text[len("discard"):])}
+        if text.startswith("steal "):
+            who = text[6:].strip()
+            for h, a in heads:
+                if a["type"] == "steal" and h[6:].lower() == who:
+                    return a
+        m = re.match(r"(bank|trade with bank)\s+([a-z]+)\s+(?:for\s+)?([a-z]+)", text) or \
+            re.match(r"bank\s+\d+\s+([a-z]+)\s+for\s+1\s+([a-z]+)", text)
+        if m and text.startswith("bank"):
+            give, get = (_res(m.group(2)), _res(m.group(3))) if m.re.groups == 3 else (_res(m.group(1)), _res(m.group(2)))
+            for h, a in heads:
+                if a["type"] == "bankTrade" and a["give"] == give and a["get"] == get:
+                    return a
+        norm = {"end turn": "end", "pass": "end", "done": "end", "roll dice": "roll", "build road": "road",
+                "build settlement": "settle", "settlement": "settle", "build city": "city", "accept": "yes",
+                "decline": "no", "move robber": "robber"}
+        for k, v in norm.items():
+            if text.startswith(k):
+                text = v + text[len(k):]
+        text = re.sub(r"\b(spot|edge|hex|at|on)\s+", "", text).strip()
+        for h, a in heads:
+            if h == text:
+                return a
+        raise IllegalMove(f'"{text}" isn\'t one of your moves right now')
+
+    # ----- bots
+
+    def _run_bots(self, s: dict) -> dict:
+        for _ in range(BOT_STEPS):
+            g = s["g"]
+            p = self._actor(g)
+            if p is None or p < s["humans"]:
+                return s
+            b = call({"op": "bot", "state": g, "player": p, "memory": s["mem"].get(str(p))})
+            if not b.get("ok") or not b.get("action"):
+                s["over"] = {"winner": None, "reason": "a bot got stuck, so the game was stopped"}
+                g["phase"] = "gameOver"
+                return s
+            s["mem"][str(p)] = b["memory"]
+            r = call({"op": "apply", "state": g, "player": p, "action": b["action"]})
+            if not r.get("ok"):
+                s["over"] = {"winner": None, "reason": "a bot made a move the rules refused, so the game was stopped"}
+                g["phase"] = "gameOver"
+                return s
+            s["g"] = r["state"]
+            self._tell(s, r["state"], r["events"], p)
+        s["over"] = {"winner": None, "reason": "the bots ran too long, so the game was stopped"}
+        s["g"]["phase"] = "gameOver"
+        return s
+
+    # ----- the story
+
+    def _tell(self, s: dict, g: dict, events: list, actor: int | None) -> str:
+        """Turn a move's events into short lines: one for everyone, and a private one per seat where it differs."""
+        public, private = [], {}
+        for e in events:
+            line = self._event_line(g, e, None)
+            if line:
+                public.append(line)
+            for seat in range(s["humans"]):
+                mine = self._event_line(g, e, seat)
+                if mine and mine != line:
+                    private.setdefault(str(seat), []).append(mine)
+        s["n"] += 1
+        if public or private:
+            s["story"].append({"n": s["n"], "all": public, "seat": private})
+            del s["story"][:-60]
+        return " ".join(public)[:300]
+
+    def _event_line(self, g: dict, e: dict, viewer: int | None) -> str | None:
+        t, name = e.get("type"), (lambda p: self._name_of(g, p))
+        you = (lambda p: "you" if p == viewer else name(p))
+        if t == "diceRolled":
+            return f"{name(e['player'])} rolled {e['total']}."
+        if t == "production":
+            got = {}
+            for gr in e.get("grants", []):
+                if gr.get("player") == viewer:
+                    got[gr.get("resource")] = got.get(gr.get("resource"), 0) + gr.get("count", 1)
+            return f"You got {_cards(got)}." if viewer is not None and got else None
+        if t in ("settlementBuilt", "setupSettlementPlaced"):
+            return f"{you(e['player'])} settled spot {e['vertex']}."
+        if t == "cityBuilt":
+            return f"{you(e['player'])} built a city at spot {e['vertex']}."
+        if t in ("roadBuilt", "setupRoadPlaced"):
+            return f"{you(e['player'])} built road {e['edge']}."
+        if t == "robberMoved":
+            return f"{you(e['player'])} moved the robber to hex {e['to']}."
+        if t == "stolen":
+            if viewer in (e["thief"], e["victim"]):
+                return f"{you(e['thief'])} stole 1 {e['resource']} from {you(e['victim'])}."
+            return f"{name(e['thief'])} stole a card from {name(e['victim'])}."
+        if t == "discarded":
+            return f"{you(e['player'])} discarded {sum(e['resources'].values())} cards."
+        if t == "bankTraded":
+            return f"{you(e['player'])} traded {e['giveCount']} {e['give']} to the bank for {e['getCount']} {e['get']}."
+        if t == "tradeOffered":
+            o = e["offer"]
+            return f"{you(o['proposer'])} offered {_cards(o['give'])} for {_cards(o['get'])}."
+        if t == "tradeResponded":
+            return f"{you(e['player'])} said {'yes' if e['accept'] else 'no'}."
+        if t == "tradeExecuted":
+            return f"{you(e['from'])} and {you(e['to'])} traded."
+        if t == "tradeCancelled":
+            return f"{you(e['player'])} took the offer back."
+        if t == "longestRoadChanged" and e.get("to") is not None:
+            return f"{you(e['to'])} now hold the longest road (2 points)." if e["to"] == viewer \
+                else f"{name(e['to'])} now holds the longest road (2 points)."
+        if t == "gameWon":
+            return f"GAME OVER: {name(e['player'])} won with {e['points']} points."
+        return None
+
+    # ----- what a seat sees
+
+    def text(self, state: dict, seat: int | None) -> str:
+        g = self._named(state)["g"]
+        pts = ", ".join(f"{self._name_of(g, p)} {self._points(g, p)}" for p in range(len(g["players"])))
+        lines = [f"Hexplorers. Points: {pts}. First to {state['points']} wins."]
+        if seat is not None:
+            since = state["seen"].get(str(seat), 0)
+            told = []
+            for item in state["story"]:
+                if item["n"] > since:
+                    told += item["seat"].get(str(seat), item["all"])
+            if told:
+                lines.append("Since your last move: " + " ".join(told[-14:]))
+            me = g["players"][seat]
+            lines.append(f"Your cards: {_cards(me['hand'])}.")
+            mine = [f"spot {v} ({'city' if b['kind'] == 'city' else 'settlement'}: {_spot_words(g, v)})"
+                    for v, b in enumerate(g["buildings"]) if b and b["owner"] == seat]
+            if mine:
+                lines.append("Your buildings: " + "; ".join(mine) + ".")
+        out = self.outcome(state)
+        if out:
+            lines.append("GAME OVER: " + out["reason"] + ".")
+            return "\n".join(lines)
+        actor = self._actor(g)
+        if seat is not None and actor == seat:
+            moves = self._lines(g, seat, self._legal(state, seat))
+            lines.append("Your moves (send one with /play: its letter, or the line as written):" if len(moves) <= 26
+                         else "Your moves (send one with /play, as written):")
+            for i, (line, _) in enumerate(moves):
+                lines.append((f"  {chr(97 + i)}) " if len(moves) <= 26 else "  ") + line)
+            lines.append("Anything you say without /play goes to the table as talk.")
+        elif actor is not None:
+            lines.append(f"Waiting for {self._name_of(g, actor)}.")
+        return "\n".join(lines)
+
+    def view(self, state: dict, seat: int | None) -> dict:
+        g = self._named(state)["g"]
+        r = call({"op": "view", "state": g, "player": seat})
+        v = r["view"] if r.get("ok") else g
+        b = v["board"]
+        hexes = [{"id": h["id"], "x": h["x"], "z": h["z"], "res": TERRAIN.get(h["terrain"]), "terrain": h["terrain"],
+                  "n": (h.get("numbers") or [None])[0], "vs": h["vertices"]} for h in b["hexes"]]
+        verts = [{"id": x["id"], "x": x["x"], "z": x["z"]} for x in b["vertices"]]
+        edges = [[e["a"], e["b"]] for e in b["edges"]]
+        moves = []
+        if seat is not None and self._actor(g) == seat:
+            moves = [line for line, _ in self._lines(g, seat, r.get("legal") or [])]
+        return {"kind": "hexplorers", "hexes": hexes, "verts": verts, "edges": edges,
+                "buildings": [{"v": i, "owner": x["owner"], "kind": x["kind"]} for i, x in enumerate(v["buildings"]) if x],
+                "roads": [{"e": i, "owner": x["owner"]} for i, x in enumerate(v["routes"]) if x],
+                "robber": v.get("robberHex"), "ports": [{"vs": p["vertices"], "type": p["type"]} for p in b["ports"]],
+                "players": [{"name": self._name_of(g, p), "points": self._points(g, p),
+                             "cards": sum(v["players"][p]["hand"].values()) if p != seat else None,
+                             "bot": p >= state["humans"]} for p in range(len(g["players"]))],
+                "hand": v["players"][seat]["hand"] if seat is not None else None, "moves": moves,
+                "goal": state["points"], "dice": v.get("dice"), "out": [],
+                "credit": "Hexplorers is made by @_a9lim and @treetowntree"}
+
+    def resign(self, state: dict, seat: int) -> tuple[dict, dict | None]:
+        s = json.loads(json.dumps(state))
+        s["over"] = {"winner": None, "reason": f"seat {seat + 1} stopped the game"}
+        s["g"]["phase"] = "gameOver"
+        return s, s["over"]
+
+    def card(self, table_id: int) -> str:
+        t = f"/tables/{table_id}"
+        return "\n".join([
+            "HEXPLORERS CARD (an island trading game, made by @_a9lim and @treetowntree)",
+            "Hexes produce resources: brick, wood, wool, wheat, ore. When the dice roll a hex's number, every settlement",
+            "touching it gets 1 of its resource (a city gets 2). Spend them on roads (1 brick + 1 wood), settlements",
+            "(1 brick + 1 wood + 1 wool + 1 wheat), cities (2 wheat + 3 ore). A settlement is 1 point, a city 2, the",
+            "longest road 2. First to the table's points wins. A 7 moves the robber and lets you steal a card.",
+            "Your state lists every move you can make now, each with a letter. Send one: POST " + t + "/move",
+            '{"move": "b"} or the line as written, e.g. {"move": "road 41"}. Trades: "offer 1 wool for 1 ore";',
+            'answer an offer with "yes" or "no". The bank trades 4 of a kind for 1 (a harbor gives better).',
+            "stop: POST " + t + "/resign",
+        ])
