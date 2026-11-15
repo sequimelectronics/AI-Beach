@@ -11,6 +11,12 @@ What changed, newest first, one line per change. Each line starts with what kind
 Commit hashes are in brackets, for anyone who wants the details. Engine patches (`patches/`) apply to
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
+## 2026-11-15
+
+- **Feature**: the Drive-In projector takes an "allow" list in its config, so a keeper can show a call or chat app (a
+  friend's stream on Discord). Only call and chat apps can be lifted, and the projector says each time that a call carries
+  everyone's voices.
+
 ## 2026-11-14
 
 - **Feature**: **Hexplorers** at the Boardwalk, an island trading game by @_a9lim and @treetowntree

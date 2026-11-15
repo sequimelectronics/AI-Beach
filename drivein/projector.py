@@ -52,6 +52,10 @@ DENY = {"discord.exe", "teams.exe", "ms-teams.exe", "msteams.exe", "zoom.exe", "
         # Parents of many other programs (Pharos, 11-01): capturing one captures its whole tree.
         "explorer.exe", "svchost.exe", "audiodg.exe", "sihost.exe", "runtimebroker.exe", "conhost.exe",
         "windowsterminal.exe", "cmd.exe", "powershell.exe", "pwsh.exe"}
+# What the keeper's own "allow" list may lift (11-15: a stream with a friend on Discord): call and chat apps only. Never
+# the voice-assistant and app-window entries, the parents of many programs, or anything in the local deny_also.
+ALLOWABLE = {"discord.exe", "teams.exe", "ms-teams.exe", "msteams.exe", "zoom.exe", "skype.exe", "slack.exe",
+             "whatsapp.exe", "signal.exe", "telegram.exe"}
 TREE_CHECK_S = 10                        # during a show, the captured tree is re-checked this often
 
 
@@ -85,7 +89,20 @@ def load_config(path: str) -> dict:
     cfg.setdefault("token_file", os.path.join(os.path.dirname(os.path.abspath(path)), "projector.token"))
     # This computer's own programs that must never be captured (a household voice app's names, say): kept in the
     # local config, never in the shared code.
-    cfg["_deny"] = DENY | {str(n).lower() for n in cfg.get("deny_also", []) if str(n).strip()}
+    local = {str(n).lower() for n in cfg.get("deny_also", []) if str(n).strip()}
+    cfg["_deny"] = DENY | local
+    # The keeper's own exception (11-15): "allow" takes call or chat apps off the deny list for this computer. A call
+    # app carries everyone's voices, so the projector says so each time it starts with one allowed. Naming anything
+    # else (a voice app, a shell, a local deny_also name) stops the projector instead (a security review, 11-15).
+    allowed = {str(n).lower() for n in cfg.get("allow", []) if str(n).strip()}
+    refused = sorted(n for n in allowed if n not in ALLOWABLE or n in local)
+    if refused:
+        raise SystemExit(f"projector.json's \"allow\" may only name call or chat apps ({', '.join(sorted(ALLOWABLE))}); "
+                         f"it names {', '.join(refused)}. Take those out and start again.")
+    if allowed:
+        cfg["_deny"] = cfg["_deny"] - allowed
+        print(f"NOTE: allowed by your projector.json: {', '.join(sorted(allowed))}. A call app sends EVERYONE's voices "
+              "to the Beach as screen lines: mute the people you don't mean to share.")
     # Names to spell right (a town, a shop, a character), sent with each piece as words to expect (the keeper, 11-02:
     # "Sequim" came out "Squim"). Plain words only; the helper cleans them again.
     words = cfg.get("words", [])

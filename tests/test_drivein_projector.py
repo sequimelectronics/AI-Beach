@@ -143,6 +143,26 @@ class ProjectorTests(unittest.TestCase):
             self.assertIn("our-voice-app.exe", deny)
             self.assertTrue(projector.DENY <= deny)
 
+    def test_allow_lifts_only_call_and_chat_apps(self):
+        # The keeper, 11-15: a friend's stream on Discord. A security review: only call/chat apps may be lifted; a voice
+        # app, a shell or a local deny_also name in "allow" stops the projector, loudly.
+        import json
+        import tempfile
+        import projector
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d, "projector.json")
+            p.write_text(json.dumps({"beach": "http://192.168.1.20:8765", "allow": ["Discord.exe"]}))
+            deny = projector.load_config(str(p))["_deny"]
+            self.assertNotIn("discord.exe", deny)
+            self.assertIn("zoom.exe", deny)
+            for bad, extra in (("msedgewebview2.exe", {}), ("powershell.exe", {}), ("explorer.exe", {}),
+                               ("our-voice-app.exe", {"deny_also": ["Our-Voice-App.exe"]}),
+                               ("discord.exe", {"deny_also": ["discord.exe"]})):
+                p.write_text(json.dumps({"beach": "http://192.168.1.20:8765", "allow": [bad], **extra}))
+                with self.assertRaises(SystemExit, msg=bad) as e:
+                    projector.load_config(str(p))
+                self.assertIn(bad, str(e.exception))
+
     def test_a_sentence_split_at_a_pause_is_joined_once(self):
         # The keeper's second show (11-02): "she found" / "herself in a most peculiar predicament."
         from projector import join_unfinished
