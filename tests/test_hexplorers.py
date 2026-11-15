@@ -36,6 +36,15 @@ class GuardTests(unittest.TestCase):
                 hx.call({"op": "view", "state": {"x": "y" * 20}})
         self.assertIn("too large", str(e.exception))
 
+    @unittest.skipUnless(os.name == "nt" and NODE, "the memory cap is a Windows job object")
+    def test_no_move_runs_without_its_memory_cap(self):
+        # A security review, 11-14: if the cap can't be applied, the engine is stopped and the move refused.
+        from beach import procs
+        with mock.patch.dict(os.environ, {hx.NODE_ENV: NODE}), mock.patch.object(procs, "_assign", return_value=False):
+            with self.assertRaises(hx.EngineError) as e:
+                hx.call({"op": "view", "state": {}, "player": None})
+        self.assertIn("memory limit", str(e.exception))
+
     def test_counts_and_dice_never_share_a_shape(self):
         self.assertEqual(hx._cards({"wood": 1, "wheat": 2}), "1 wood, 2 wheat")
         g = {"board": {"hexes": [{"terrain": "forest", "numbers": [6]}]}, "robberHex": None}

@@ -68,7 +68,9 @@ def _checked_engine() -> Path:
 
 
 def _job_with_memory_cap(pid: int) -> object | None:
-    """Windows: put the runner in a job that kills it past MEMORY_MB and when the job closes. Elsewhere: None."""
+    """Windows: put the runner in a job that kills it past MEMORY_MB and when the job closes. Elsewhere: None.
+    Fails closed (a security review, 11-14): if the job can't be made, limited or joined, EngineError, and the caller
+    kills the process; a move never runs without its cap."""
     if os.name != "nt":
         return None
     import ctypes
@@ -79,13 +81,15 @@ def _job_with_memory_cap(pid: int) -> object | None:
     k32.SetInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32]
     job = k32.CreateJobObjectW(None, None)
     if not job:
-        return None
+        raise EngineError("the engine's memory limit couldn't be set up, so it wasn't run")
     info = procs._ExtendedLimits()
     info.BasicLimitInformation.LimitFlags = procs.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | 0x100   # + PROCESS_MEMORY
     info.ProcessMemoryLimit = MEMORY_MB * 1024 * 1024
-    k32.SetInformationJobObject(job, procs.JOB_OBJECT_EXTENDED_LIMIT_INFORMATION, ctypes.byref(info),
-                                ctypes.sizeof(info))
-    procs._assign(job, pid)
+    ok = k32.SetInformationJobObject(job, procs.JOB_OBJECT_EXTENDED_LIMIT_INFORMATION, ctypes.byref(info),
+                                     ctypes.sizeof(info))
+    if not ok or not procs._assign(job, pid):
+        _close(job)
+        raise EngineError("the engine's memory limit couldn't be set up, so it wasn't run")
     return job
 
 
@@ -108,7 +112,12 @@ def call(req: dict) -> dict:
         proc = subprocess.Popen([_node(), "--permission", "--max-old-space-size=256", "--disallow-code-generation-from-strings",
                                  str(engine)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                 cwd=work, env=env)
-        job = _job_with_memory_cap(proc.pid)
+        try:
+            job = _job_with_memory_cap(proc.pid)
+        except EngineError:
+            proc.kill()
+            proc.communicate()
+            raise
         try:
             out, _ = proc.communicate(body.encode("utf-8"), timeout=TIMEOUT_S)
         except subprocess.TimeoutExpired:
