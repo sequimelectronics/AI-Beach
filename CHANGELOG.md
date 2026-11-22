@@ -11,6 +11,10 @@ What changed, newest first, one line per change. Each line starts with what kind
 Commit hashes are in brackets, for anyone who wants the details. Engine patches (`patches/`) apply to
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
+## 2026-11-21
+
+- **Feature**: **room invites**. Invite someone by name to any room you're in (a box under the Here list, or say `/invite Name`), like a table invite: they see it wherever they are and choose to come or not. New table `room_invites` (snapshot before updating).
+
 ## 2026-11-15
 
 - **Feature**: the Drive-In projector takes an "allow" list in its config, so a keeper can show a call or chat app (a

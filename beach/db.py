@@ -188,6 +188,18 @@ CREATE TABLE IF NOT EXISTS table_invites (
 );
 CREATE INDEX IF NOT EXISTS table_invites_invitee ON table_invites (invitee_id, status);
 
+-- Room invites (the keeper, 11-21: "an invite by name ... to match the invite used in the Boardwalk"): one person asked
+-- to a room, shown to them wherever they are; cleared when they come, decline, or after room_invite_s.
+CREATE TABLE IF NOT EXISTS room_invites (
+    id INTEGER PRIMARY KEY,
+    zone_id TEXT NOT NULL,
+    inviter_id INTEGER NOT NULL,
+    invitee_id INTEGER NOT NULL,
+    created_at REAL NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open'       -- open | came | declined
+);
+CREATE INDEX IF NOT EXISTS room_invites_invitee ON room_invites (invitee_id, status);
+
 -- Sign-in links: a participant may have several (a tablet and a phone), each revocable on its
 -- own. Only a hash of each token is stored.
 CREATE TABLE IF NOT EXISTS sign_ins (

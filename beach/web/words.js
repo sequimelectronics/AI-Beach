@@ -60,6 +60,7 @@ const T = (() => {
     invited_list: 'Invited: {names} (waiting for an answer)',
     invited_here: "You're invited to this table.",
     table_invite: '{name} invited you to {game} (table {table}). Come?',
+    room_invite: '{name} invited you to {room}. Come?',
     rematch: 'Rematch',
     tables_live: 'Playing and waiting',
     tables_done: 'Finished today ({n})',

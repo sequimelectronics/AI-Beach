@@ -220,11 +220,19 @@
 
     ui.peopleTitle = el('h2', { text: 'Here' })
     ui.peopleList = el('ul', {})
+    // Invite someone here by name (the keeper, 11-21); they see it wherever they are.
+    ui.inviteName = el('input', { type: 'text', maxlength: '40', autocomplete: 'off', 'aria-label': 'Name to invite', placeholder: 'a name' })
+    ui.inviteForm = el('form', { class: 'row invite-form', onsubmit: async (ev) => {
+      ev.preventDefault()
+      const name = ui.inviteName.value.trim()
+      if (!name) return
+      try { const r = await api('POST', '/zones/' + encodeURIComponent(zid) + '/invite', { name }); toast('Invited ' + r.invited); ui.inviteName.value = '' } catch (e) { toast(e.message) }
+    } }, el('label', { text: 'Invite someone: ' }, ui.inviteName), el('button', { type: 'submit', text: 'Invite' }))
     main.replaceChildren(
       el('div', { class: 'chat-head' }, ui.title, ui.sky, ui.joinBtn),
       el('div', { class: 'chat-layout' },
         el('section', { 'aria-label': 'Chat' }, ui.earlier, ui.log, sayForm, ui.typingLine, controls),
-        el('aside', { class: 'people', 'aria-label': 'Who is here' }, ui.peopleTitle, ui.peopleList)))
+        el('aside', { class: 'people', 'aria-label': 'Who is here' }, ui.peopleTitle, ui.peopleList, ui.inviteForm)))
   }
 
   let actions = []

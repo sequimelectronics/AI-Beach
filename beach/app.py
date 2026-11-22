@@ -279,7 +279,8 @@ def create_app(beach: Beach, upkeep_interval: float | None = 2.0, serving: dict 
                 "was": beach.was_name(p.id), "next_rename_in": beach._rename_wait(p.id),
                 "zones": beach.zones_of(p.id), "one_room": beach.one_room(p.id),
                 "optout": beach.optout_status(p.id, SANDCHAT),
-                "invites": beach.bell_invites(p.id), "table_invites": beach.tables.invites_for(p.id)}
+                "invites": beach.bell_invites(p.id), "table_invites": beach.tables.invites_for(p.id),
+                "room_invites": beach.room_invites_for(p.id)}
 
     @app.get("/me/links")
     def my_links(p: Participant = Depends(who)):
@@ -387,6 +388,15 @@ def create_app(beach: Beach, upkeep_interval: float | None = 2.0, serving: dict 
     @app.post("/zones/{zid}/join")
     def join(zid: str, p: Participant = Depends(who)):
         return beach.join(p.id, zid)
+
+    @app.post("/zones/{zid}/invite")
+    def room_invite(zid: str, body: dict = Body(...), p: Participant = Depends(who)):
+        """Invite one person by name to this room (the keeper, 11-21)."""
+        return beach.invite_to_room(p.id, zid, str((body or {}).get("name", "")))
+
+    @app.post("/room-invites/{iid}/respond")
+    def room_invite_respond(iid: int, body: dict = Body(...), p: Participant = Depends(who)):
+        return beach.answer_room_invite(p.id, iid, str((body or {}).get("answer", "")))
 
     @app.post("/zones/{zid}/part")
     @app.post("/zones/{zid}/leave")   # the same: "leave" is the word the helper and the kit use (10-22)

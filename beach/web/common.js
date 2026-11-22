@@ -360,6 +360,26 @@ const Beach = (() => {
     document.querySelector('.topbar').after(bar)
   }
 
+  // A room invite (the keeper, 11-21): someone asked you to a room by name. Come takes you there.
+  const answeredRooms = new Set()
+  function showRoomInvite (invites) {
+    const open = invites.filter(i => !answeredRooms.has(i.invite))
+    document.querySelectorAll('.notice.room-invite').forEach(n => n.remove())
+    if (!open.length) return
+    const inv = open[0]
+    const answer = async (a) => {
+      answeredRooms.add(inv.invite)
+      bar.remove()
+      try { await api('POST', '/room-invites/' + inv.invite + '/respond', { answer: a }) } catch (e) { toast(e.message); return }
+      if (a === 'go') location.href = zoneHref({ id: inv.zone, kind: inv.kind, tables: inv.tables, books: inv.books, gallery: inv.gallery })
+    }
+    const bar = el('div', { class: 'notice bell room-invite', role: 'status' },
+      el('span', { text: T.t('room_invite', { name: inv.from, room: inv.room }) }),
+      el('button', { class: 'primary', text: T.t('come'), onclick: () => answer('go') }),
+      el('button', { class: 'quiet', text: T.t('not_now'), onclick: () => answer('decline') }))
+    document.querySelector('.topbar').after(bar)
+  }
+
   // The Gather Bell: if someone rang while you're away, offer to come (or not). Never pushed; we ask.
   const answered = new Set()
   function watchInvites () {
@@ -370,6 +390,7 @@ const Beach = (() => {
       const open = (info.invites || []).filter(i => i.status === 'pending' && i.open && !answered.has(i.bell_id))
       document.querySelectorAll('.notice.bell').forEach(n => n.remove())
       showTableInvite(info.table_invites || [])
+      showRoomInvite(info.room_invites || [])
       if (!open.length) return
       const inv = open[0]
       const bar = el('div', { class: 'notice bell', role: 'status' },

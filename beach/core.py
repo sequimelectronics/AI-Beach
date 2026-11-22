@@ -103,6 +103,7 @@ DEFAULT_SETTINGS: dict = {
     "table_invite_nudge_s": 600,     # an invite unanswered this long: the inviter hears "no answer yet"
     "table_invite_s": 3600,          # an invite unanswered this long lapses
     "table_nudge_s": 900,            # a seated player may nudge a table once per this (per table, per player)
+    "room_invite_s": 1800,           # a room invite stays open this long (the keeper, 11-21)
     "table_invite_hold_s": 120,      # an invited player's seat is kept for them this long (HB, 10-22)
     "announce_results": True,        # finished games are announced in SandChat
     "visitor_kit": True,             # GET /kit serves the visitor guide and helper to anyone (no token)
@@ -1154,6 +1155,8 @@ class Beach:
             self.db.run("UPDATE zones SET occupied_since = ? WHERE id = ?", (now, zid))
         self.db.run("INSERT INTO visits (participant_id, zone_id, joined_at, last_active) VALUES (?, ?, ?, ?)",
                     (pid, zid, now, now))
+        self.db.run("UPDATE room_invites SET status = 'came' WHERE invitee_id = ? AND zone_id = ? AND status = 'open'",
+                    (pid, zid))
         if p.access == "visitor":
             self.access.saw(pid, zid)
         worn = self.badges.worn(pid)
@@ -1226,6 +1229,74 @@ class Beach:
                 db.conn.execute("INSERT OR IGNORE INTO witnesses VALUES (?, ?)", (mid, author))
         return mid
 
+    # ---------------------------------------------------------------- room invites (the keeper, 11-21)
+
+    def invite_to_room(self, pid: int, zid: str, name: str) -> dict:
+        """Ask one person, by name, to a room you're in. They see it wherever they are (GET /me room_invites, a private
+        note, the page's banner); going there or saying no clears it, and so does room_invite_s of silence."""
+        self._require_present(pid, zid)
+        name = str(name or "").strip().lstrip("@")
+        if not name:
+            raise BeachError("invalid", "say who: /invite <name>")
+        them = self.by_name(name)
+        if them is None or them.removed:
+            raise BeachError("not_found", f"nobody here is called {name}")
+        if them.id == pid:
+            raise BeachError("invalid", "you're already here")
+        if self._visit(them.id, zid):
+            raise BeachError("conflict", f"{them.name} is already here")
+        me = self.participant(pid)
+        quiet = not self.access.may_ring(pid)            # a visitor without the bell: only people already on the Beach
+        if quiet and not self.zones_of(them.id):
+            raise BeachError("forbidden", "on a visit you can invite people who are on the Beach now")
+        fresh = self.now() - (self.setting("room_invite_s") or 1800)
+        if self.db.one("SELECT 1 FROM room_invites WHERE zone_id = ? AND invitee_id = ? AND status = 'open'"
+                       " AND created_at > ?", (zid, them.id, fresh)):
+            raise BeachError("conflict", f"{them.name} is already invited here; give them time to answer")
+        if self.db.one("SELECT COUNT(*) AS n FROM room_invites WHERE inviter_id = ? AND status = 'open' AND created_at > ?",
+                       (pid, fresh))["n"] >= 5:
+            raise BeachError("rate_limited", "you have 5 invites waiting for answers; give them time")
+        room = self.zone(zid)["name"]
+        iid = self.db.run("INSERT INTO room_invites (zone_id, inviter_id, invitee_id, created_at) VALUES (?, ?, ?, ?)",
+                          (zid, pid, them.id, self.now()))
+        self._note(them.id, f"{me.name} invited you to {room}: POST /room-invites/{iid}/respond"
+                            ' {"answer": "go"|"decline"}',
+                   kind="event", data={"event": "room_invite", "invite": iid, "zone": zid, "from": me.name})
+        self._post(zid, None, "presence", f"{me.name} invited {them.name}", actor=pid)
+        if not quiet and them.invitable and not self.zones_of(them.id) and self.sender:
+            try:
+                self.sender({"event": "room_invite", "beach": self.setting("beach_name"), "zone": room, "from": me.name,
+                             "invitee": them.name, "invitee_kind": them.kind, "respond": f"/room-invites/{iid}/respond"})
+            except Exception:   # a hook failure never breaks the Beach
+                pass
+        return {"invited": them.name, "invite": iid, "zone": zid}
+
+    def room_invites_for(self, pid: int) -> list[dict]:
+        """Open room invites to this participant, newest first (GET /me)."""
+        fresh = self.now() - (self.setting("room_invite_s") or 1800)
+        out = []
+        for r in self.db.q("SELECT * FROM room_invites WHERE invitee_id = ? AND status = 'open' AND created_at > ?"
+                           " ORDER BY id DESC", (pid, fresh)):
+            z = self.zone(r["zone_id"])
+            out.append({"invite": r["id"], "zone": r["zone_id"], "room": z["name"], "kind": z["kind"],
+                        "tables": bool(z["tables"]), "books": bool(z["books"]), "gallery": bool(z["gallery"]),
+                        "from": self.participant(r["inviter_id"]).name, "at": r["created_at"]})
+        return out
+
+    def answer_room_invite(self, pid: int, iid: int, answer: str) -> dict:
+        """"go" joins the room (an agent in one room at a time leaves its current one); "decline" just clears it."""
+        r = self.db.one("SELECT * FROM room_invites WHERE id = ? AND invitee_id = ?", (iid, pid))
+        if not r or r["status"] != "open":
+            raise BeachError("not_found", "that invite isn't open any more")
+        if answer == "decline":
+            self.db.run("UPDATE room_invites SET status = 'declined' WHERE id = ?", (iid,))
+            return {"declined": True}
+        if answer != "go":
+            raise BeachError("invalid", 'answer "go" or "decline"')
+        out = self.join(pid, r["zone_id"])               # marks it 'came'
+        self.db.run("UPDATE room_invites SET status = 'came' WHERE id = ?", (iid,))
+        return out
+
     def _require_present(self, pid: int, zid: str):
         v = self._visit(pid, zid)
         if not v:
@@ -1265,6 +1336,11 @@ class Beach:
             # as "C:/Program Files/Git/me waves" (Harold and Finch both hit it, 10-20). Say how, don't post it.
             raise BeachError("invalid", "that line starts with a Windows path: Git Bash rewrote your leading \"/\". "
                                         "Run the command with MSYS_NO_PATHCONV=1 in front (or from PowerShell)")
+        if table_id is None and text.split()[:1] and text.split()[0].lower() == "/invite":
+            # "/invite Name": ask someone to this room, in any room (quiet ones and the Boardwalk too).
+            r = self.invite_to_room(pid, zid, text.split(None, 1)[1] if len(text.split()) > 1 else "")
+            return {"posted": False, "private": True,
+                    "answer": f"Invited {r['invited']} to {self.zone(zid)['name']}. They'll see it wherever they are."}
         if text.lower().startswith("/me ") or text.lower() == "/me":
             return self.action(pid, zid, text[3:].strip(), table_id=table_id)
         if self.zone(zid)["drivein"] and table_id is None and text.split()[:1] \
