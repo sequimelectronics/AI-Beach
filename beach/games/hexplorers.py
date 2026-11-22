@@ -308,7 +308,7 @@ class Hexplorers(TableGame):
                             f"{a['vertex']} ({_spot_words(g, a['vertex'])})", a))
             elif t == "buildRoad":
                 out.append((f"road {a['edge']}   costs 1 brick + 1 wood. {_edge_words(g, a['edge'], seat)}", a))
-            elif t == "bankTrade" and not a.get("times"):
+            elif t == "bankTrade" and a.get("times", 1) == 1:      # one at a time (the engine lists times: 1 too)
                 key = (a["give"], a["get"])
                 if key in bank_done:
                     continue
@@ -324,12 +324,20 @@ class Hexplorers(TableGame):
             elif t == "steal":
                 out.append((f"steal {self._name_of(g, a['victim'])}   takes one card at random", a))
             elif t == "respondTrade":
-                out.append(("yes" if a["accept"] else "no", a))
+                # Say what's being answered (the keeper, 11-21: "yes/no but no words").
+                o = g.get("trade") or {}
+                deal = (f"{self._name_of(g, o['proposer'])}'s offer: you get {_cards(o.get('give', {}))}, "
+                        f"you give {_cards(o.get('get', {}))}") if o else ""
+                out.append((("yes   accept " if a["accept"] else "no   turn down ") + deal if deal
+                            else ("yes" if a["accept"] else "no"), a))
             elif t == "endTurn":
                 out.append(("end", a))
         if g["phase"] == "main" and g["currentPlayer"] == seat and not g.get("trade"):
             out.insert(len(out) - 1 if out and out[-1][0] == "end" else len(out),
-                       ("offer 1 wool for 1 ore   (any counts: \"offer 2 wheat for 1 brick\"; everyone may answer)",
+                       # Not a ready-made offer (the keeper clicked it and sent 1 wool for 1 ore she didn't mean,
+                       # 11-21): a shape to fill in. The page's button starts it in the typing box.
+                       ("offer ... for ...   write what you give and what you want, e.g. \"offer 2 wheat for 1 brick\"; "
+                        "everyone may answer",
                         {"type": "offerTrade"}))
         t = g.get("trade")
         if t and t["proposer"] == seat and g["phase"] == "main":
@@ -352,6 +360,7 @@ class Hexplorers(TableGame):
         return best
 
     def _name_of(self, g: dict, p: int) -> str:
+        p = int(p)                  # a trade's answers are keyed by seat as text ("1") once stored as JSON
         names = g.get("_names") or []
         return names[p] if p < len(names) else g["players"][p]["name"]
 
@@ -389,9 +398,13 @@ class Hexplorers(TableGame):
         s["ply"] += 1
         s["g"] = r["state"]
         s["seen"][str(seat)] = s["n"]
-        said = self._tell(s, r["state"], r["events"], seat)
+        before = s["n"]
+        self._tell(s, r["state"], r["events"], seat)
         s = self._run_bots(s)
-        return s, {"move": text[:60], "seat": seat, "text": said}
+        # The move's line in the table's move list carries what the bots did straight after it, so people can follow
+        # the whole game there (the keeper, 11-21: Gull's moves weren't shown anywhere).
+        said = " ".join(line for item in s["story"] if item["n"] > before for line in item["all"])
+        return s, {"move": text[:60], "seat": seat, "text": said[:900]}
 
     def _match(self, g: dict, seat: int, text: str, lines: list) -> dict:
         if len(text) == 1 and text.isalpha() and len(lines) <= 26:
@@ -429,7 +442,7 @@ class Hexplorers(TableGame):
                 text = v + text[len(k):]
         text = re.sub(r"\b(spot|edge|hex|at|on)\s+", "", text).strip()
         for h, a in heads:
-            if h == text:
+            if h.lower() == text:       # moves come in lowercased; a line may hold a name ("trade with Porter")
                 return a
         raise IllegalMove(f'"{text}" isn\'t one of your moves right now')
 
@@ -461,16 +474,20 @@ class Hexplorers(TableGame):
     # ----- the story
 
     def _tell(self, s: dict, g: dict, events: list, actor: int | None) -> str:
-        """Turn a move's events into short lines: one for everyone, and a private one per seat where it differs."""
-        public, private = [], {}
+        """Turn a move's events into short lines: the list for everyone, and for each seat its WHOLE list where any line
+        differs (its own words in place of the public one; a public line with nothing private stays). A seat's list
+        replaces the public one when read, so it must be complete (the keeper lost "Gull rolled 6" behind her own
+        "You got 2 wheat", 11-21)."""
+        public, mine_all = [], {str(seat): [] for seat in range(s["humans"])}
         for e in events:
             line = self._event_line(g, e, None)
             if line:
                 public.append(line)
             for seat in range(s["humans"]):
                 mine = self._event_line(g, e, seat)
-                if mine and mine != line:
-                    private.setdefault(str(seat), []).append(mine)
+                if mine or line:                    # the same event in this seat's own words, else the public line
+                    mine_all[str(seat)].append(mine or line)
+        private = {k: v for k, v in mine_all.items() if v != public}
         s["n"] += 1
         if public or private:
             s["story"].append({"n": s["n"], "all": public, "seat": private})

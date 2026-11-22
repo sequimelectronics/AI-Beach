@@ -29,7 +29,7 @@ class GuardTests(unittest.TestCase):
         import subprocess
         root = Path(__file__).resolve().parents[1]
         out = subprocess.run(["git", "check-attr", "text", "--", "beach/games/hexrunner/hexplorers-engine.js"],
-                             cwd=root, capture_output=True, text=True).stdout
+                             cwd=root, capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout
         self.assertIn("text: unset", out)
         self.assertNotIn(b"\r\n", hx.ENGINE.read_bytes())
 
@@ -94,6 +94,60 @@ class GuardTests(unittest.TestCase):
                 g.play(state, "end")
         self.assertNotIn("\n", e.exception.reason)
         self.assertLessEqual(len(e.exception.reason), 200)
+
+    def _table(self, **g):
+        base = {"phase": "main", "currentPlayer": 0, "players": [{"name": "A"}, {"name": "B"}, {"name": "Gull"}],
+                "trade": None, "pendingDiscards": {}, "buildings": [], "board": {"vertices": [], "hexes": []},
+                "_names": ["Sandy", "Pebble", "Gull"]}
+        base.update(g)
+        return base
+
+    def test_trade_answers_stored_as_text_still_name_the_seat(self):
+        # The keeper's first trade (11-21): answers come back from JSON keyed "1", and naming them crashed the page.
+        g = hx.Hexplorers()
+        state = self._table(trade={"id": 1, "proposer": 0, "give": {"wool": 1}, "get": {"ore": 1}, "to": [],
+                                   "responses": {"1": "accepted"}, "counters": {}})
+        lines = g._lines(state, 0, [])
+        self.assertEqual(lines[0][0].split("   ")[0], "trade with Pebble")
+        # ...and the line works as typed in lowercase, which is how moves arrive.
+        self.assertEqual(g._match(state, 0, "trade with pebble", lines), {"type": "acceptTrade", "partner": 1})
+
+    def test_bank_trades_are_offered(self):
+        # The engine lists every bank trade with times: 1; they were all being hidden.
+        g = hx.Hexplorers()
+        lines = g._lines(self._table(), 0, [{"type": "bankTrade", "give": "wheat", "get": "brick", "times": 1},
+                                            {"type": "bankTrade", "give": "wheat", "get": "brick", "times": 2}])
+        self.assertEqual([l.split("   ")[0] for l, _ in lines], ["bank wheat brick", "offer ... for ..."])
+
+    def test_yes_and_no_say_what_they_answer(self):
+        g = hx.Hexplorers()
+        state = self._table(trade={"id": 1, "proposer": 0, "give": {"wool": 1}, "get": {"ore": 1}, "to": [],
+                                   "responses": {}, "counters": {}})
+        lines = [l for l, _ in g._lines(state, 1, [{"type": "respondTrade", "accept": True},
+                                                  {"type": "respondTrade", "accept": False}])]
+        self.assertIn("Sandy's offer: you get 1 wool, you give 1 ore", lines[0])
+        self.assertTrue(lines[0].startswith("yes   ") and lines[1].startswith("no   "))
+
+    def test_the_offer_line_is_a_shape_to_fill_in_not_an_offer(self):
+        # The keeper clicked the old example line and sent "1 wool for 1 ore" she didn't mean.
+        g = hx.Hexplorers()
+        lines = g._lines(self._table(), 0, [{"type": "endTurn"}])
+        head = [l.split("   ")[0] for l, _ in lines]
+        self.assertIn("offer ... for ...", head)
+        with self.assertRaises(IllegalMove):
+            g._match(self._table(), 0, "offer ... for ...", lines)
+
+    def test_each_seat_keeps_the_whole_story(self):
+        # "Gull rolled 6" was lost behind "You got 2 wheat": a seat's list replaces the public one, so it must be whole.
+        g = hx.Hexplorers()
+        s = {"humans": 1, "story": [], "n": 0}
+        state = self._table()
+        events = [{"type": "diceRolled", "player": 2, "total": 6},
+                  {"type": "production", "grants": [{"player": 0, "resource": "wheat", "count": 2}]}]
+        g._tell(s, state, events, 2)
+        item = s["story"][-1]
+        self.assertEqual(item["all"], ["Gull rolled 6."])
+        self.assertEqual(item["seat"]["0"], ["Gull rolled 6.", "You got 2 wheat."])
 
     def test_counts_and_dice_never_share_a_shape(self):
         self.assertEqual(hx._cards({"wood": 1, "wheat": 2}), "1 wood, 2 wheat")

@@ -344,7 +344,9 @@
           const g = tg && root.querySelector('.hex-target[data-t="' + tg.kind + tg.id + '"]')
           if (g) g.classList.toggle('hl', on)
         }
-        return el('button', { type: 'button', title: rest, onclick: () => ctx.move(head),
+        // "offer ... for ..." is a shape to fill in, not a move: start it in the typing box (the keeper, 11-21).
+        const start = head.startsWith('offer') ? () => { offer.value = 'offer '; offer.focus() } : () => ctx.move(head)
+        return el('button', { type: 'button', title: rest, onclick: start,
           onmouseenter: () => mark(true), onmouseleave: () => mark(false), onfocus: () => mark(true), onblur: () => mark(false) },
           el('strong', { text: head }), rest ? el('span', { class: 'hint', text: ' ' + rest }) : '')
       })), el('form', { class: 'row', onsubmit: (ev) => { ev.preventDefault(); const t = offer.value.trim(); if (t) ctx.move(t) } },
