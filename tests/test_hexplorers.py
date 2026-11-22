@@ -149,6 +149,26 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(item["all"], ["Gull rolled 6."])
         self.assertEqual(item["seat"]["0"], ["Gull rolled 6.", "You got 2 wheat."])
 
+    def test_a_counter_offer_is_an_answer_and_can_be_taken(self):
+        # Live, 11-21: a bot that countered was asked again, had nothing to add, and the game was stopped as "stuck".
+        g = hx.Hexplorers()
+        trade = {"id": 1, "proposer": 0, "give": {"wool": 1}, "get": {"brick": 1}, "to": [],
+                 "responses": {"1": "rejected"}, "counters": {"2": {"give": {"wood": 1}, "get": {"wool": 1}}}}
+        state = self._table(trade=trade)
+        self.assertEqual(g._actor(state), 0)                   # both answered: back to the one who offered
+        lines = g._lines(state, 0, [])
+        heads = [l.split("   ")[0] for l, _ in lines]
+        self.assertEqual(heads, ["take Gull's counter", "cancel"])
+        self.assertIn("you give 1 wool, you get 1 wood", lines[0][0])
+        self.assertEqual(g._match(state, 0, "take gull's counter", lines),
+                         {"type": "acceptTrade", "partner": 2, "counter": True})
+
+    def test_a_stopped_game_keeps_its_reason(self):
+        g = hx.Hexplorers()
+        state = {"g": self._table(phase="gameOver", winner=None), "humans": 1,
+                 "over": {"winner": None, "reason": "a bot got stuck, so the game was stopped"}}
+        self.assertEqual(g.outcome(state)["reason"], "a bot got stuck, so the game was stopped")
+
     def test_counts_and_dice_never_share_a_shape(self):
         self.assertEqual(hx._cards({"wood": 1, "wheat": 2}), "1 wood, 2 wheat")
         g = {"board": {"hexes": [{"terrain": "forest", "numbers": [6]}]}, "robberHex": None}

@@ -249,8 +249,10 @@ class Hexplorers(TableGame):
         t = g.get("trade")
         if g["phase"] == "main" and t:
             for p in range(len(g["players"])):
-                if p != t["proposer"] and (not t["to"] or p in t["to"]) and str(p) not in t["responses"] \
-                        and p not in t["responses"]:
+                # A counter-offer is an answer too (a bot that countered was asked again, had nothing to add, and the
+                # game was stopped as stuck: found on the live Beach, 11-21).
+                answered = {str(k) for k in t["responses"]} | {str(k) for k in (t.get("counters") or {})}
+                if p != t["proposer"] and (not t["to"] or p in t["to"]) and str(p) not in answered:
                     return p
             return t["proposer"]
         return g["currentPlayer"]
@@ -273,8 +275,8 @@ class Hexplorers(TableGame):
 
     def outcome(self, state: dict) -> dict | None:
         g = state["g"]
-        if g["phase"] != "gameOver":
-            return state.get("over")
+        if g["phase"] != "gameOver" or state.get("over"):
+            return state.get("over")        # a game the Beach stopped keeps its own reason
         w = g.get("winner")
         if w is None:
             return {"winner": None, "reason": "the game ended without a winner"}
@@ -342,7 +344,12 @@ class Hexplorers(TableGame):
         t = g.get("trade")
         if t and t["proposer"] == seat and g["phase"] == "main":
             out = [(f"trade with {self._name_of(g, p)}   (they said yes)", {"type": "acceptTrade", "partner": int(p)})
-                   for p, r in t["responses"].items() if r == "accepted"] + [("cancel   your offer", {"type": "cancelTrade"})]
+                   for p, r in t["responses"].items() if r == "accepted"]
+            # Someone answered with a different deal: take it as they put it (they give `give`, ask for `get`).
+            out += [(f"take {self._name_of(g, p)}'s counter   you give {_cards(c.get('get', {}))}, "
+                     f"you get {_cards(c.get('give', {}))}", {"type": "acceptTrade", "partner": int(p), "counter": True})
+                    for p, c in (t.get("counters") or {}).items()]
+            out += [("cancel   your offer", {"type": "cancelTrade"})]
         if g["phase"] == "discard" and str(seat) in {str(k) for k in g["pendingDiscards"]}:
             need = g["pendingDiscards"].get(str(seat), g["pendingDiscards"].get(seat))
             out = [(f"discard {need} cards   name them, e.g. \"discard 1 wheat 2 wool\"", {"type": "discard"})]
@@ -526,6 +533,8 @@ class Hexplorers(TableGame):
             return f"{you(o['proposer'])} offered {_cards(o['give'])} for {_cards(o['get'])}."
         if t == "tradeResponded":
             return f"{you(e['player'])} said {'yes' if e['accept'] else 'no'}."
+        if t == "tradeCountered":
+            return f"{you(e['player'])} countered: {_cards(e['give'])} for {_cards(e['get'])}."
         if t == "tradeExecuted":
             return f"{you(e['from'])} and {you(e['to'])} traded."
         if t == "tradeCancelled":
