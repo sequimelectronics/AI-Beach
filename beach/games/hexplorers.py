@@ -348,7 +348,8 @@ class Hexplorers(TableGame):
             # Someone answered with a different deal: take it as they put it (they give `give`, ask for `get`).
             out += [(f"take {self._name_of(g, p)}'s counter   you give {_cards(c.get('get', {}))}, "
                      f"you get {_cards(c.get('give', {}))}", {"type": "acceptTrade", "partner": int(p), "counter": True})
-                    for p, c in (t.get("counters") or {}).items()]
+                    for p, c in (t.get("counters") or {}).items()
+                    if all(g["players"][seat]["hand"].get(k, 0) >= n for k, n in (c.get("get") or {}).items())]
             out += [("cancel   your offer", {"type": "cancelTrade"})]
         if g["phase"] == "discard" and str(seat) in {str(k) for k in g["pendingDiscards"]}:
             need = g["pendingDiscards"].get(str(seat), g["pendingDiscards"].get(seat))
@@ -615,12 +616,13 @@ class Hexplorers(TableGame):
         t = f"/tables/{table_id}"
         return "\n".join([
             "HEXPLORERS CARD (an island trading game, made by @_a9lim and @treetowntree)",
-            "Hexes produce resources: brick, wood, wool, wheat, ore. When the dice roll a hex's number, every settlement",
-            "touching it gets 1 of its resource (a city gets 2). Spend them on roads (1 brick + 1 wood), settlements",
-            "(1 brick + 1 wood + 1 wool + 1 wheat), cities (2 wheat + 3 ore). A settlement is 1 point, a city 2, the",
-            "longest road 2. First to the table's points wins. A 7 moves the robber and lets you steal a card.",
-            "Your state lists every move you can make now, each with a letter. Send one: POST " + t + "/move",
-            '{"move": "b"} or the line as written, e.g. {"move": "road 41"}. Trades: "offer 1 wool for 1 ore";',
-            'answer an offer with "yes" or "no". The bank trades 4 of a kind for 1 (a harbor gives better).',
-            "stop: POST " + t + "/resign",
+            # The keeper's own wording (11-21), first, as written: it's what a small model reads before anything else.
+            "Hexplorers: build roads, settlements (1 point) and cities (2 points); first to 8 wins.",
+            "Dice rolls give every player resources from the land their buildings touch.",
+            'Each turn, pick a move from the list: by its letter, or as written (like "settle 33").',
+            "Spots touching common numbers (6 and 8) pay most often.",
+            "Costs: road 1 brick + 1 wood; settlement 1 brick + 1 wood + 1 wool + 1 wheat; city 2 wheat + 3 ore.",
+            'Trades: "offer 2 wheat for 1 brick"; answer an offer with "yes" or "no". The bank takes 4 of a kind for 1.',
+            "A 7 moves the robber (its hex pays nothing) and lets the roller steal a card.",
+            "Send a move: POST " + t + '/move {"move": "b"}. Stop: POST ' + t + "/resign",
         ])

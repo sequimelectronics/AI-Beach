@@ -155,6 +155,7 @@ class GuardTests(unittest.TestCase):
         trade = {"id": 1, "proposer": 0, "give": {"wool": 1}, "get": {"brick": 1}, "to": [],
                  "responses": {"1": "rejected"}, "counters": {"2": {"give": {"wood": 1}, "get": {"wool": 1}}}}
         state = self._table(trade=trade)
+        state["players"][0]["hand"] = {"wool": 1}
         self.assertEqual(g._actor(state), 0)                   # both answered: back to the one who offered
         lines = g._lines(state, 0, [])
         heads = [l.split("   ")[0] for l, _ in lines]
@@ -162,6 +163,8 @@ class GuardTests(unittest.TestCase):
         self.assertIn("you give 1 wool, you get 1 wood", lines[0][0])
         self.assertEqual(g._match(state, 0, "take gull's counter", lines),
                          {"type": "acceptTrade", "partner": 2, "counter": True})
+        state["players"][0]["hand"] = {}                     # can't pay what the counter asks: not offered
+        self.assertEqual([l.split("   ")[0] for l, _ in g._lines(state, 0, [])], ["cancel"])
 
     def test_a_stopped_game_keeps_its_reason(self):
         g = hx.Hexplorers()
@@ -243,6 +246,12 @@ class EngineTests(unittest.TestCase):
         card = self.g.card(3)
         self.assertIn("@_a9lim and @treetowntree", card)
         self.assertLess(len(card), 1400)
+        # The keeper's own sentences (11-21), word for word.
+        for line in ("Hexplorers: build roads, settlements (1 point) and cities (2 points); first to 8 wins.",
+                     "Dice rolls give every player resources from the land their buildings touch.",
+                     'Each turn, pick a move from the list: by its letter, or as written (like "settle 33").',
+                     "Spots touching common numbers (6 and 8) pay most often."):
+            self.assertIn(line, card)
 
 
 if __name__ == "__main__":
