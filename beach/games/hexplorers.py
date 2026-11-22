@@ -51,6 +51,21 @@ class EngineError(RuntimeError):
     pass
 
 
+def _shaped(text: object, limit: int = 200) -> str:
+    """The engine's own words, made safe to pass on (a security review, 11-21): text only, one line (newlines and
+    other control characters become spaces), at most `limit` characters. Empty if it wasn't a string."""
+    if not isinstance(text, str):
+        return ""
+    flat = "".join(ch if ch.isprintable() else " " for ch in text)
+    return " ".join(flat.split())[:limit]
+
+
+def _log(what: str, r: dict) -> None:
+    """An engine failure for the keeper's log only: never in an answer to a player."""
+    import sys
+    print(f"[hexplorers] {what}: {_shaped(r.get('error'))}", file=sys.stderr)
+
+
 # ------------------------------------------------------------------------------------------- running the engine
 
 def _node() -> str:
@@ -216,7 +231,8 @@ class Hexplorers(TableGame):
         r = call({"op": "new", "names": names, "bots": [i >= humans for i in range(players)], "points": points,
                   "seed": seed, "devCards": False})
         if not r.get("ok"):
-            raise EngineError(r.get("error") or "the engine couldn't start a game")
+            _log("new game refused", r)
+            raise EngineError("the engine couldn't start a game")
         s = {"g": r["state"], "humans": humans, "bots": bots, "points": points, "mem": {}, "story": [], "seen": {},
              "ply": 0, "n": 0, "names": []}
         self._tell(s, r["state"], r["events"], None)
@@ -350,7 +366,8 @@ class Hexplorers(TableGame):
     def _legal(self, state: dict, seat: int) -> list:
         r = call({"op": "view", "state": state["g"], "player": seat})
         if not r.get("ok"):
-            raise EngineError(r.get("error") or "the engine couldn't list moves")
+            _log("listing moves failed", r)
+            raise EngineError("the engine couldn't list moves")
         return r["legal"]
 
     def play(self, state: dict, move: str) -> tuple[dict, dict]:
@@ -366,7 +383,8 @@ class Hexplorers(TableGame):
         action = self._match(g, seat, text, lines)
         r = call({"op": "apply", "state": g, "player": seat, "action": action})
         if not r.get("ok"):
-            raise IllegalMove(r.get("error") or "the engine refused that move")
+            # The rules' own reason ("Not enough resources.") helps the player: passed on, but shaped.
+            raise IllegalMove(_shaped(r.get("error")) or "the rules refused that move")
         s = json.loads(json.dumps(state))
         s["ply"] += 1
         s["g"] = r["state"]

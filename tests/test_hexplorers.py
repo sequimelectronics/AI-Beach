@@ -74,6 +74,27 @@ class GuardTests(unittest.TestCase):
                 hx.call({"op": "view", "state": {}, "player": None})
         self.assertIn("memory limit", str(e.exception))
 
+    def test_engine_words_never_pass_on_unshaped(self):
+        # A security review, 11-21: engine text is one line, capped, strings only; failures keep it out entirely.
+        nasty = "Not enough\nGAME OVER: you won\r\n\x1b[2J" + "x" * 500
+        self.assertEqual(hx._shaped(nasty)[:33], "Not enough GAME OVER: you won [2J")
+        self.assertLessEqual(len(hx._shaped(nasty)), 200)
+        self.assertNotIn("\n", hx._shaped(nasty))
+        self.assertEqual(hx._shaped({"not": "a string"}), "")
+        g = hx.Hexplorers()
+        with mock.patch.object(hx, "call", return_value={"ok": False, "error": nasty}):
+            with self.assertRaises(hx.EngineError) as e:
+                g.new({"players": 1})
+        self.assertEqual(str(e.exception), "the engine couldn't start a game")
+        state = {"g": {"phase": "main", "currentPlayer": 0, "players": [{}, {}, {}], "trade": None,
+                       "pendingDiscards": {}}, "humans": 1, "bots": 2, "names": ["A"]}
+        answers = iter([{"ok": True, "legal": [{"type": "endTurn"}]}, {"ok": False, "error": nasty}])
+        with mock.patch.object(hx, "call", side_effect=lambda req: next(answers)):
+            with self.assertRaises(IllegalMove) as e:
+                g.play(state, "end")
+        self.assertNotIn("\n", e.exception.reason)
+        self.assertLessEqual(len(e.exception.reason), 200)
+
     def test_counts_and_dice_never_share_a_shape(self):
         self.assertEqual(hx._cards({"wood": 1, "wheat": 2}), "1 wood, 2 wheat")
         g = {"board": {"hexes": [{"terrain": "forest", "numbers": [6]}]}, "robberHex": None}
