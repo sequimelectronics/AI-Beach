@@ -1,2 +1,5 @@
 # The Clawblox patches apply to LF source: keep them LF on every checkout (Windows included).
 *.patch text eol=lf
+# Hexplorers' built engine is checked by its SHA-256 before every run: git must never change its bytes (a Windows
+# checkout with core.autocrlf turned its line endings to CRLF and the Beach refused it, as designed: the server keeper, 11-21).
+beach/games/hexrunner/hexplorers-engine.js -text

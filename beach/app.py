@@ -151,6 +151,14 @@ def create_app(beach: Beach, upkeep_interval: float | None = 2.0, serving: dict 
     def _kick():
         wake.set()
 
+    from .games.hexplorers import EngineError
+
+    @app.exception_handler(EngineError)
+    async def engine_error(_: Request, exc: EngineError):
+        # A game engine that couldn't run (Hexplorers' refused file, its time limit): say so plainly, never a bare 500.
+        return JSONResponse({"error": "unavailable", "message": f"the game couldn't run just now: {exc}"},
+                            status_code=503)
+
     @app.exception_handler(BeachError)
     async def beach_error(_: Request, exc: BeachError):
         body: dict[str, Any] = {"error": exc.code, "message": exc.message, **exc.data}

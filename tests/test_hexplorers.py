@@ -24,6 +24,35 @@ class GuardTests(unittest.TestCase):
                 hx.call({"op": "view"})
         self.assertIn("isn't the reviewed one", str(e.exception))
 
+    def test_git_never_changes_the_engine_files_bytes(self):
+        # The server keeper, 11-21: core.autocrlf on a Windows server rewrote the engine with CRLF, so its hash failed live.
+        import subprocess
+        root = Path(__file__).resolve().parents[1]
+        out = subprocess.run(["git", "check-attr", "text", "--", "beach/games/hexrunner/hexplorers-engine.js"],
+                             cwd=root, capture_output=True, text=True).stdout
+        self.assertIn("text: unset", out)
+        self.assertNotIn(b"\r\n", hx.ENGINE.read_bytes())
+
+    def test_an_engine_that_cant_run_is_a_plain_503(self):
+        try:
+            from fastapi.testclient import TestClient
+        except ImportError:
+            self.skipTest("fastapi isn't installed")
+        from beach.app import create_app
+        from test_beach_core import BeachTestCase
+        case = BeachTestCase("setUp")
+        case.setUp()
+        try:
+            http = TestClient(create_app(case.beach, upkeep_interval=None))
+            h = {"Authorization": f"Bearer {case.sandy_tok}"}
+            http.post("/zones/boardwalk/join", headers=h)
+            with mock.patch.object(hx, "ENGINE_SHA256", "0" * 64):
+                r = http.post("/zones/boardwalk/tables", json={"game": "hexplorers", "seat": 0, "players": 1}, headers=h)
+            self.assertEqual(r.status_code, 503)
+            self.assertIn("couldn't run", r.json()["message"])
+        finally:
+            case.tearDown()
+
     def test_node_must_be_named_by_full_path(self):
         for bad in ("", "node", "node.exe"):
             with mock.patch.dict(os.environ, {hx.NODE_ENV: bad}):
