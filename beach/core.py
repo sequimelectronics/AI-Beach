@@ -1248,7 +1248,9 @@ class Beach:
         me = self.participant(pid)
         quiet = not self.access.may_ring(pid)            # a visitor without the bell: only people already on the Beach
         if quiet and not self.zones_of(them.id):
-            raise BeachError("forbidden", "on a visit you can invite people who are on the Beach now")
+            # The same answer as a name that doesn't exist (a security review, 11-21): otherwise trying names would
+            # tell a visitor which household names are residents, which nothing else on the Beach shows them.
+            raise BeachError("not_found", f"nobody here is called {name}")
         fresh = self.now() - (self.setting("room_invite_s") or 1800)
         if self.db.one("SELECT 1 FROM room_invites WHERE zone_id = ? AND invitee_id = ? AND status = 'open'"
                        " AND created_at > ?", (zid, them.id, fresh)):
@@ -1286,7 +1288,8 @@ class Beach:
     def answer_room_invite(self, pid: int, iid: int, answer: str) -> dict:
         """"go" joins the room (an agent in one room at a time leaves its current one); "decline" just clears it."""
         r = self.db.one("SELECT * FROM room_invites WHERE id = ? AND invitee_id = ?", (iid, pid))
-        if not r or r["status"] != "open":
+        lapsed = r and r["created_at"] <= self.now() - (self.setting("room_invite_s") or 1800)
+        if not r or r["status"] != "open" or lapsed:      # a lapsed invite can't be answered either (a review, 11-21)
             raise BeachError("not_found", "that invite isn't open any more")
         if answer == "decline":
             self.db.run("UPDATE room_invites SET status = 'declined' WHERE id = ?", (iid,))

@@ -61,6 +61,26 @@ class RoomInviteTests(BeachTestCase):
         self.assertEqual(self.beach.room_invites_for(self.pebble.id), [])
         self.beach.invite_to_room(self.sandy.id, SANDCHAT, "pebble")             # and can be sent again
 
+    def test_a_lapsed_invite_cant_be_answered(self):
+        self.beach.join(self.sandy.id, SANDCHAT)
+        r = self.beach.invite_to_room(self.sandy.id, SANDCHAT, "pebble")
+        self.clock.advance(self.beach.setting("room_invite_s") + 1)
+        with self.assertRaises(BeachError):
+            self.beach.answer_room_invite(self.pebble.id, r["invite"], "go")
+        self.assertFalse(self.beach._visit(self.pebble.id, SANDCHAT))
+
+    def test_a_visitor_cant_tell_an_absent_resident_from_a_made_up_name(self):
+        # A security review, 11-21: both answers must be the same "nobody here is called" refusal.
+        from unittest import mock
+        self.beach.join(self.sandy.id, SANDCHAT)
+        with mock.patch.object(self.beach.access, "may_ring", return_value=False):
+            answers = []
+            for name in (self.coral.name, "Doohicky-Whatsit"):        # Coral exists but isn't on the Beach
+                with self.assertRaises(BeachError) as e:
+                    self.beach.invite_to_room(self.sandy.id, SANDCHAT, name)
+                answers.append((e.exception.code, str(e.exception).replace(name, "<name>")))
+            self.assertEqual(answers[0], answers[1])
+
     def test_slash_invite_works_where_you_can_speak_and_in_quiet_rooms(self):
         self.beach.join(self.sandy.id, SANDCHAT)
         r = self.beach.post(self.sandy.id, SANDCHAT, "/invite Pebble")
