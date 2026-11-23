@@ -172,6 +172,30 @@ class GuardTests(unittest.TestCase):
                  "over": {"winner": None, "reason": "a bot got stuck, so the game was stopped"}}
         self.assertEqual(g.outcome(state)["reason"], "a bot got stuck, so the game was stopped")
 
+    def test_a_move_from_the_3d_board_must_be_a_legal_move_or_a_checked_shape(self):
+        # The 3D board sends engine actions as JSON ("act {...}"): only the rules' own legal moves, or an offer, counter
+        # or discard rebuilt here from checked card counts, get through.
+        g = hx.Hexplorers()
+        state = self._table()
+        legal = [{"type": "buildRoad", "edge": 41}, {"type": "endTurn"}, {"type": "respondTrade", "accept": False}]
+        self.assertEqual(g._act(state, 0, '{"type": "buildRoad", "edge": 41}', legal), legal[0])
+        self.assertEqual(g._act(state, 0, '{"type": "respondTrade", "accept": false, "offer": 7}', legal), legal[2])
+        for bad in ('{"type": "buildRoad", "edge": 42}', '{"type": "buildCity", "vertex": 3}', "not json", "[1, 2]",
+                    '{"type": 5}', "x" * 3000):
+            with self.assertRaises(IllegalMove, msg=bad):
+                g._act(state, 0, bad, legal)
+        # Their board sends every card kind, mostly 0 (the keeper's first 3D trade, 11-22): zeros are fine.
+        offer = g._act(state, 0, json.dumps({"type": "offerTrade", "give": {"wheat": 1, "paper": 0, "oil": 0},
+                                             "get": {"brick": 1, "cloth": 0}, "to": []}), legal)
+        self.assertEqual(offer, {"type": "offerTrade", "give": {"wheat": 1}, "get": {"brick": 1}, "to": []})
+        for bad in ({"wheat": -1}, {"wheat": 20}, {"wheat": True}, {"paper": 1}, ["wheat"]):
+            with self.assertRaises(IllegalMove, msg=str(bad)):
+                g._act(state, 0, json.dumps({"type": "offerTrade", "give": bad, "get": {"brick": 1}}), legal)
+        with self.assertRaises(IllegalMove):
+            g._act(state, 0, json.dumps({"type": "offerTrade", "give": {"wheat": 1}, "get": {"ore": 1}, "to": [9]}), legal)
+        self.assertEqual(g._act(state, 0, json.dumps({"type": "discard", "resources": {"ore": 2, "silver": 0}}), legal),
+                         {"type": "discard", "resources": {"ore": 2}})
+
     def test_counts_and_dice_never_share_a_shape(self):
         self.assertEqual(hx._cards({"wood": 1, "wheat": 2}), "1 wood, 2 wheat")
         g = {"board": {"hexes": [{"terrain": "forest", "numbers": [6]}]}, "robberHex": None}
@@ -237,9 +261,18 @@ class EngineTests(unittest.TestCase):
         v = self.g.view(s, 0)
         self.assertIsNone(v["players"][0]["cards"])               # your own cards come as your hand
         self.assertIsInstance(v["players"][1]["cards"], int)        # the others: a count only
-        seen = json.dumps(v)
-        self.assertNotIn("rngState", seen)
         self.assertNotIn('"hand": {"brick"', json.dumps(v["players"]))
+        # The 3D board's copy is the engine's own redacted view: the dice stream zeroed, no key, others' hands empty.
+        e = v["engine"]
+        self.assertEqual(e["rngState"], 0)
+        self.assertNotIn("rngKey", e)
+        self.assertNotIn('"rngKey"', json.dumps(v))
+        # Others' hands: every kind hidden; the engine keeps only their card COUNT, in the ore slot (view.ts), which is
+        # public anyway (the flat board shows the same count).
+        for i, p in enumerate(e["players"][1:], start=1):
+            self.assertEqual({k: n for k, n in p["hand"].items() if n and k != "ore"}, {})
+            self.assertEqual(p["hand"]["ore"], v["players"][i]["cards"])
+        self.assertEqual(v["me"], 0)
         self.assertIn("@_a9lim and @treetowntree", v["credit"])
 
     def test_the_card_credits_the_makers_and_fits(self):

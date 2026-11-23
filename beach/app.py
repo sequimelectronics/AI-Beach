@@ -252,8 +252,17 @@ def create_app(beach: Beach, upkeep_interval: float | None = 2.0, serving: dict 
     def kit_helper():
         return kit_file("scripts/beach_visit.py", "text/x-python; charset=utf-8")
 
+    @app.get("/boardwalk", include_in_schema=False)
+    def boardwalk_page():
+        """The Boardwalk's page. The one thing it may frame is Hexplorers' own 3D page, from its own origin, and only
+        when the keeper has set its address (hexplorers_3d_url): otherwise nothing at all, as on every other page."""
+        from .front_door import origin_of
+        origin = origin_of(beach.setting("hexplorers_3d_url") or "")
+        csp = WEB_HEADERS["Content-Security-Policy"] + "; frame-src " + (origin or "'none'")
+        return page("boardwalk.html", {**WEB_HEADERS, "Content-Security-Policy": csp})
+
     for route, name in PAGES.items():
-        if route not in ("/", "/world"):
+        if route not in ("/", "/world", "/boardwalk"):
             app.add_api_route(route, (lambda n: lambda: page(n))(name), methods=["GET"],
                               include_in_schema=False)
 

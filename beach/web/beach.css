@@ -343,6 +343,20 @@ td .avatar { width: 36px; height: 43px; }
 .lantern-hint { padding: .1em .6em; font-size: .9rem; }
 .lantern-hint.hint-red { border-color: #d8483a; } .lantern-hint.hint-gold { border-color: #e8a92a; }
 .lantern-hint.hint-blue { border-color: #3f7fc4; } .lantern-hint.hint-white { border-color: #b9b2a2; }
+/* The Boardwalk's table picker: tiles (the keeper, 11-22) */
+.picker h2 { margin: 0 0 .3em; }
+.picker-cat { font-size: 1rem; margin: .8em 0 .35em; }
+/* Tiles as wide as their name, icon beside it (the keeper: less white space, same text size). */
+.tiles { display: flex; flex-wrap: wrap; gap: .4rem; }
+.tile { display: inline-flex; flex-direction: row; align-items: center; gap: .45rem; padding: .35rem .8rem; min-height: 0;
+  border-radius: 10px; font-weight: 600; }
+.tile .hint { font-weight: 400; font-size: .85rem; }
+.tiles.small .tile:has(.hint) { flex-direction: column; align-items: flex-start; max-width: 17rem; text-align: left; gap: .1rem; }
+.tile-icon { font-size: 1.15rem; line-height: 1; }
+.tile.on { outline: 3px solid var(--sea); background: #fff6dc; }
+.tile:disabled { opacity: .55; }
+.picker > .row { margin-top: .9rem; }
+
 /* Hexplorers */
 .hex-wrap { max-width: 34rem; margin: .4em auto; }
 .hex-board { width: 100%; height: auto; display: block; background: #2f6f9f; border-radius: 12px; }
@@ -352,6 +366,8 @@ td .avatar { width: 36px; height: 43px; }
 .hex-dot[data-seat="0"] { background: #d23c3c; } .hex-dot[data-seat="1"] { background: #2f6fd6; }
 .hex-dot[data-seat="2"] { background: #f4f1ea; } .hex-dot[data-seat="3"] { background: #f08c2b; }
 .hex-credit { text-align: center; }
+.hex3d-wrap { width: 100%; }
+.hex3d-frame { display: block; width: 100%; height: min(78vh, 760px); border: 0; border-radius: 12px; background: #2f6f9f; }
 /* The move box sits on the light-text felt: give it dark text (the keeper typed blind, 11-21). */
 .hex-moves + form input[type=text] { color: #2f2323; background: #fffdf7; }
 .hex-target circle { fill: #fffaf0; stroke: #1d1d1d; stroke-width: 0.04; opacity: .85; }

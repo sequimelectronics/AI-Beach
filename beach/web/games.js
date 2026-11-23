@@ -5,7 +5,7 @@
 // the Beach's `legal` list (or, for a story line or a pass, a move the Beach then checks).
 'use strict'
 ;(() => {
-  const { el, svgNode, avatar } = Beach
+  const { el, svgNode, avatar, api } = Beach
   const LANTERN = { red: '#d8483a', gold: '#e8a92a', blue: '#3f7fc4', white: '#f4efe2' }
   const INK = '#2f2323'
   // A corked bottle with a rolled note inside, bobbing on two ripples.
@@ -318,9 +318,68 @@
     return s + '</svg>'
   }
 
+  // Hexplorers' own 3D page (made by @_a9lim and @treetowntree), served from its OWN origin and held in a sealed frame
+  // (a security review, 11-21): it can't reach this page, the network, or the Beach's sign-in. It hears only this page,
+  // which sends this seat's view of the table (the engine's own: no one else's hidden cards) and turns its moves into
+  // ordinary table moves, checked by the rules on the Beach like any other.
+  const HEX3D = { key: null, wrap: null, frame: null, origin: null, ctx: null, sent: '', listening: false }
+  function hex3dOn () { try { return localStorage.getItem('beach.hex3d') !== 'off' } catch (e) { return true } }
+  function hex3dSet (on) { try { localStorage.setItem('beach.hex3d', on ? 'on' : 'off') } catch (e) {} }
+
+  function hex3dPost (force) {
+    const ctx = HEX3D.ctx
+    if (!ctx || !HEX3D.frame || !HEX3D.frame.contentWindow) return
+    const p = ctx.view.position
+    const msg = { type: 'state', me: p.me, seats: p.seats, state: p.engine }
+    const sig = JSON.stringify(msg)
+    if (!force && sig === HEX3D.sent) return
+    HEX3D.sent = sig
+    HEX3D.frame.contentWindow.postMessage(msg, HEX3D.origin)
+  }
+
+  function hex3dListen () {
+    if (HEX3D.listening) return
+    HEX3D.listening = true
+    window.addEventListener('message', async (ev) => {
+      if (!HEX3D.frame || ev.source !== HEX3D.frame.contentWindow) return   // only our frame, nothing else
+      const m = ev.data
+      if (!m || typeof m !== 'object') return
+      if (m.type === 'ready') { hex3dPost(true); return }
+      if (m.type !== 'act' || !m.action || typeof m.action !== 'object') return
+      const ctx = HEX3D.ctx
+      try {
+        await api('POST', '/tables/' + ctx.view.id + '/move', { move: 'act ' + JSON.stringify(m.action) })
+      } catch (e) {
+        HEX3D.frame.contentWindow.postMessage({ type: 'error', error: String(e.message || e).slice(0, 200) }, HEX3D.origin)
+      }
+      if (ctx.refresh) await ctx.refresh()
+    })
+  }
+
+  function renderHex3d (ctx) {
+    const { view, root } = ctx
+    HEX3D.ctx = ctx
+    const key = view.id + '|' + view.board3d + '|' + view.my_seat
+    if (HEX3D.key === key && HEX3D.wrap && root.contains(HEX3D.wrap)) { hex3dPost(false); return }
+    const origin = new URL(view.board3d).origin
+    // (sandbox first, then src: the frame never loads unsealed.)
+    const frame = el('iframe', { sandbox: 'allow-scripts allow-same-origin', class: 'hex3d-frame', title: 'Hexplorers board (3D)',
+      allow: 'fullscreen', referrerpolicy: 'no-referrer' })
+    frame.src = view.board3d + '/?beach'
+    HEX3D.key = key; HEX3D.frame = frame; HEX3D.origin = origin; HEX3D.sent = ''
+    HEX3D.wrap = el('div', { class: 'hex3d-wrap' }, frame,
+      el('p', { class: 'hint hex-credit' }, 'Hexplorers is made by @_a9lim and @treetowntree (Apache-2.0). ',
+        el('button', { type: 'button', class: 'quiet', text: 'Use the flat board',
+          onclick: () => { hex3dSet(false); HEX3D.key = null; renderHexplorers(ctx) } })))
+    root.replaceChildren(HEX3D.wrap)
+    hex3dListen()
+  }
+
   function renderHexplorers (ctx) {
     const { view, root } = ctx
     const p = view.position
+    if (view.board3d && p.engine && view.my_seat !== null && view.my_seat !== undefined && hex3dOn()) { renderHex3d(ctx); return }
+    HEX3D.key = null
     root.replaceChildren()
     root.append(el('div', { class: 'opponents' }, p.players.map((pl, i) => el('div', { class: 'opp' },
       el('span', { class: 'hex-dot', 'data-seat': String(i) }),
@@ -352,7 +411,10 @@
       })), el('form', { class: 'row', onsubmit: (ev) => { ev.preventDefault(); const t = offer.value.trim(); if (t) ctx.move(t) } },
         offer, el('button', { type: 'submit', text: 'Send' })))
     }
-    root.append(el('p', { class: 'hint hex-credit', text: p.credit + ' (Apache-2.0).' }))
+    root.append(el('p', { class: 'hint hex-credit' }, p.credit + ' (Apache-2.0). ',
+      view.board3d && view.my_seat !== null && view.my_seat !== undefined
+        ? el('button', { type: 'button', class: 'quiet', text: 'Use the 3D board', onclick: () => { hex3dSet(true); renderHexplorers(ctx) } })
+        : null))
   }
 
   // ------------------------------------------------------------------ Go (9x9)

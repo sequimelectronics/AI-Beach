@@ -64,42 +64,91 @@
   }
   function tableUrl (tid) { return '/boardwalk?zone=' + encodeURIComponent(zid) + '&table=' + tid }
 
-  // The lobby redraws every 5 s: keep what you picked for a new table across redraws (10-18: the
-  // picker kept snapping back to 2-player checkers before the keeper could click).
-  const chosen = { game: null, players: null }
+  // Opening a table: tiles, not a drop-down (the keeper, 11-22: the lobby's 5 s redraw closed the drop-down
+  // mid-pick and snapped it back to checkers). The picker is built once; the redraw touches only the table list.
+  // Pick a game, then how many players (only the counts it allows), then, for Hexplorers, its rules.
+  const CATEGORIES = [
+    { name: 'Board games', games: ['checkers', 'go', 'hexplorers'] },
+    { name: 'Card games', games: ['crazy8', 'gofish', 'hearts', 'lanterns', 'solitaire'] },
+    { name: 'Words and stories', games: ['bottle', 'wordwave'] }
+  ]
+  const ICONS = { checkers: '\u26c0', go: '\u25cf', hexplorers: '\u2b22', crazy8: '8', gofish: '\u{1f41f}', hearts: '\u2665',
+    lanterns: '\u{1f3ee}', solitaire: '\u2660', bottle: '\u{1f37e}', wordwave: '\u{1f30a}' }
+  const HINTS = {
+    checkers: 'You take the first seat (Black moves first).',
+    crazy8: 'Match the suit or the rank; eights are wild. First to empty their hand wins.',
+    gofish: 'Ask each other for cards; four of a kind make a book. Most books wins.',
+    wordwave: 'Everyone secretly chooses one word each tide, and you win together by landing on the same one.',
+    go: 'The ancient board game, on a 9x9 board. You take the first seat (Black moves first).',
+    solitaire: 'A game for one: Klondike or FreeCell. Choose the variant once you sit down.',
+    hexplorers: 'An island trading game by @_a9lim and @treetowntree: gather, trade, build. With fewer than three players, the bots Gull and Tern fill the table.'
+  }
+  const pickState = { game: null, players: null, rules: 'gentle' }
+  let pickerEl = null
+
+  function titled (g) { return g.title[0].toUpperCase() + g.title.slice(1) }
+
+  function buildPicker (games) {
+    const wrap = el('div', { class: 'card open-table picker' })
+    const draw = () => {
+      const g = pickState.game && games[pickState.game]
+      const steps = [el('h2', { text: 'Open a table' })]
+      // 1. The game, by category, alphabetical within each (games not in a category go last, under "More games").
+      const known = new Set(CATEGORIES.flatMap(c => c.games))
+      const cats = [...CATEGORIES, { name: 'More games', games: Object.keys(games).filter(k => !known.has(k)) }]
+      for (const c of cats) {
+        const ids = c.games.filter(k => games[k]).sort((a, b) => games[a].title.localeCompare(games[b].title))
+        if (!ids.length) continue
+        steps.push(el('h3', { class: 'picker-cat', text: c.name }),
+          el('div', { class: 'tiles', role: 'group', 'aria-label': c.name }, ids.map(k => el('button', {
+            type: 'button', class: 'tile' + (pickState.game === k ? ' on' : ''), 'aria-pressed': pickState.game === k ? 'true' : 'false',
+            onclick: () => { pickState.game = k; pickState.players = null; draw() }
+          }, el('span', { class: 'tile-icon', 'aria-hidden': 'true', text: ICONS[k] || '\u2605' }), el('span', { text: titled(games[k]) })))))
+      }
+      if (g) {
+        steps.push(el('p', { class: 'hint', text: (HINTS[pickState.game] || '') + ' Games wait for whoever\'s turn it is, even for days. Leaving never forfeits.' }))
+        // 2. Players: only the counts this game allows (none to choose when there's just one).
+        const lo = g.players[0]; const hi = g.players[1]
+        if (hi > lo) {
+          if (pickState.players === null || pickState.players < lo || pickState.players > hi) pickState.players = Math.min(Math.max(lo, 2), hi)
+          steps.push(el('h3', { class: 'picker-cat', text: 'How many players?' }),
+            el('div', { class: 'tiles small', role: 'group', 'aria-label': 'How many players' },
+              Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map(n => el('button', {
+                type: 'button', class: 'tile' + (pickState.players === n ? ' on' : ''), 'aria-pressed': pickState.players === n ? 'true' : 'false',
+                onclick: () => { pickState.players = n; draw() }
+              }, el('span', { text: n + (n === 1 ? ' player' : ' players') })))))
+        } else pickState.players = null
+        // 3. Hexplorers: its rules. Full rules come once agents can play them too.
+        if (pickState.game === 'hexplorers') {
+          steps.push(el('h3', { class: 'picker-cat', text: 'Rules' }),
+            el('div', { class: 'tiles small', role: 'group', 'aria-label': 'Rules' },
+              el('button', { type: 'button', class: 'tile on', 'aria-pressed': 'true' },
+                el('span', { text: 'Gentle' }), el('span', { class: 'hint', text: 'best for small models and first games: 8 points, no development cards' })),
+              el('button', { type: 'button', class: 'tile', disabled: true },
+                el('span', { text: 'Full' }), el('span', { class: 'hint', text: 'coming soon' }))))
+        }
+        const summary = 'Open a ' + titled(g) + ' table' + (pickState.players ? ' for ' + pickState.players + (pickState.players === 1 ? ' player' : ' players') : '')
+        steps.push(el('div', { class: 'row' }, el('button', {
+          type: 'button', class: 'primary', text: summary,
+          onclick: async () => {
+            try {
+              const body = { game: pickState.game }
+              if (pickState.players !== null) body.players = pickState.players
+              const t = await api('POST', '/zones/' + encodeURIComponent(zid) + '/tables', body)
+              location.href = tableUrl(t.id)
+            } catch (e) { toast(e.message) }
+          }
+        })))
+      }
+      wrap.replaceChildren(...steps)
+    }
+    draw()
+    return wrap
+  }
+
   async function renderLobby (main) {
     let data
     try { data = await api('GET', '/zones/' + encodeURIComponent(zid) + '/tables') } catch (e) { main.replaceChildren(el('p', { class: 'error', text: e.message })); return }
-    const games = Object.entries(data.games).sort((a, b) => a[1].title.localeCompare(b[1].title))   // alphabetical (the keeper, 11-08)
-    const HINTS = {
-      checkers: 'You take the first seat (Black moves first).',
-      crazy8: 'Match the suit or the rank; eights are wild. First to empty their hand wins.',
-      gofish: 'Ask each other for cards; four of a kind make a book. Most books wins.',
-      wordwave: 'Everyone secretly chooses one word each tide, and you win together by landing on the same one.',
-      go: 'The ancient board game, on a 9x9 board. You take the first seat (Black moves first).',
-      solitaire: 'A game for one: Klondike or FreeCell. Choose the variant once you sit down.',
-      hexplorers: 'An island trading game by @_a9lim and @treetowntree: gather, trade, build. With fewer than three players, the bots Gull and Tern fill the table.'
-    }
-    const players = el('select', { 'aria-label': 'Players', onchange: () => { chosen.players = players.value } })
-    // Each game's own range (Hexplorers starts at one, with bots; the card games at two).
-    function fillPlayers (g) {
-      const lo = g.players[0]; const hi = g.players[1]; const keep = Number(chosen.players)
-      players.replaceChildren(...Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)
-        .map(n => el('option', { value: n, text: n + (n === 1 ? ' player' : ' players') })))
-      players.value = keep >= lo && keep <= hi ? keep : Math.min(Math.max(lo, 2), hi)
-    }
-    const playersLabel = el('label', {}, 'Players', players)
-    const hint = el('p', { class: 'hint' })
-    const pick = el('select', { 'aria-label': 'Game', onchange: () => { chosen.game = pick.value; syncPick() } },
-      games.map(([k, g]) => el('option', { value: k, text: g.title[0].toUpperCase() + g.title.slice(1) })))
-    if (chosen.game && data.games[chosen.game]) pick.value = chosen.game
-    function syncPick () {
-      const g = data.games[pick.value]
-      playersLabel.hidden = g.players[1] <= 2
-      fillPlayers(g)
-      hint.textContent = (HINTS[pick.value] || '') + ' Games wait for whoever\'s turn it is, even for days. Leaving never forfeits.'
-    }
-    syncPick()
     // Live tables first (yours at the top), finished ones folded away below: with several tables the
     // keeper couldn't tell at a glance which to click (10-17).
     const mine = t => t.seats.some(s => s.player && s.player.id === me.id)
@@ -117,30 +166,20 @@
     const live = data.tables.filter(t => t.status === 'playing' || t.status === 'waiting')
       .sort((a, b) => (mine(b) ? 1 : 0) - (mine(a) ? 1 : 0))
     const done = data.tables.filter(t => t.status !== 'playing' && t.status !== 'waiting')
-    const list = el('div', {},
+    const list = el('div', { class: 'lobby-tables' },
       el('h2', { text: T.t('tables_live') }),
       el('ul', { class: 'table-list' }, live.length ? live.map(card)
         : [el('li', { class: 'hint', text: 'No games going right now. Open a table and someone can sit down with you: a person or an agent.' })]),
-      done.length ? el('details', { class: 'finished-tables' },
+      done.length ? el('details', { class: 'finished-tables', open: main.querySelector('.finished-tables[open]') ? true : null },
         el('summary', { text: T.t('tables_done', { n: done.length }) }),
         el('ul', { class: 'table-list' }, done.map(card))) : null)
-    main.replaceChildren(
-      el('div', { class: 'chat-head' }, el('h1', { text: zoneName }), leaveZoneButton()),
-      el('div', { class: 'card open-table' },
-        el('form', {
-          class: 'inline-form',
-          onsubmit: async (ev) => {
-            ev.preventDefault()
-            try {
-              const body = { game: pick.value }
-              if (!playersLabel.hidden) body.players = Number(players.value)
-              const t = await api('POST', '/zones/' + encodeURIComponent(zid) + '/tables', body)
-              location.href = tableUrl(t.id)
-            } catch (e) { toast(e.message) }
-          }
-        }, el('label', {}, 'Game', pick), playersLabel, el('button', { class: 'primary', type: 'submit', text: 'Open a table' })),
-        hint),
-      list)
+    // The picker is built once and kept; only the table list is redrawn.
+    if (!pickerEl || !main.contains(pickerEl)) {
+      pickerEl = buildPicker(data.games)
+      main.replaceChildren(el('div', { class: 'chat-head' }, el('h1', { text: zoneName }), leaveZoneButton()), pickerEl, list)
+    } else {
+      main.querySelector('.lobby-tables').replaceWith(list)
+    }
   }
 
   // Leave the Boardwalk: out of the zone (your games wait for you; leaving never forfeits).
@@ -383,7 +422,7 @@
   }
 
   function renderCards () {
-    if (isNewer()) { BeachGames.render({ view, root: ui.board, move: cardMove }); return }
+    if (isNewer()) { BeachGames.render({ view, root: ui.board, move: cardMove, refresh: () => refresh(true) }); return }
     BeachCards.render({
       view,
       root: ui.board,

@@ -657,6 +657,8 @@ class Boardwalk:
                     "watching": bool(self.db.one("SELECT 1 FROM table_watchers WHERE table_id = ?"
                                                  " AND participant_id = ?", (tid, pid)))})
         out["legal"] = g.legal_moves(state) if out["your_turn"] else []
+        if row["game"] == "hexplorers":
+            out["board3d"] = self.beach.setting("hexplorers_3d_url") or ""
         out["invited"] = [self._name(r["invitee_id"]) for r in self.db.q(
             "SELECT invitee_id FROM table_invites WHERE table_id = ? AND status = 'open' ORDER BY id", (tid,))]
         out["invite_for_me"] = bool(self.db.one("SELECT 1 FROM table_invites WHERE table_id = ? AND invitee_id = ?"

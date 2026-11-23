@@ -393,11 +393,20 @@ class Hexplorers(TableGame):
         if seat is None:
             raise IllegalMove("the game is over")
         g = state["g"]
+        raw = (move or "").strip()
+        if raw.startswith("act "):
+            # A move made on the 3D board: an engine action as JSON, checked here like any other move.
+            action = self._act(g, seat, raw[4:], self._legal(state, seat))
+            return self._apply(state, seat, action, action.get("type", "move"))
         text = " ".join((move or "").lower().replace("/play", " ").split())
         if not text:
             raise IllegalMove("say a move from the list")
         lines = self._lines(g, seat, self._legal(state, seat))
         action = self._match(g, seat, text, lines)
+        return self._apply(state, seat, action, text)
+
+    def _apply(self, state: dict, seat: int, action: dict, text: str) -> tuple[dict, dict]:
+        g = state["g"]
         r = call({"op": "apply", "state": g, "player": seat, "action": action})
         if not r.get("ok"):
             # The rules' own reason ("Not enough resources.") helps the player: passed on, but shaped.
@@ -413,6 +422,54 @@ class Hexplorers(TableGame):
         # the whole game there (the keeper, 11-21: Gull's moves weren't shown anywhere).
         said = " ".join(line for item in s["story"] if item["n"] > before for line in item["all"])
         return s, {"move": text[:60], "seat": seat, "text": said[:900]}
+
+    def _act(self, g: dict, seat: int, body: str, legal: list) -> dict:
+        """A move from the 3D board: one of the rules' own legal moves exactly, or one of the few moves that carry card
+        counts (an offer, a counter, a discard), rebuilt here from checked fields. Anything else is refused."""
+        if len(body) > 2000:
+            raise IllegalMove("that move is too long")
+        try:
+            a = json.loads(body)
+        except ValueError:
+            raise IllegalMove("that move couldn't be read") from None
+        if not isinstance(a, dict) or not isinstance(a.get("type"), str):
+            raise IllegalMove("that move couldn't be read")
+        a.pop("offer", None)                      # (a trade's id: the engine checks the current offer itself)
+
+        def counts(v) -> dict:
+            if not isinstance(v, dict):
+                raise IllegalMove("cards are counts by kind")
+            out = {}
+            for k, n in v.items():
+                if not isinstance(n, int) or isinstance(n, bool) or not 0 <= n <= 19:
+                    raise IllegalMove("cards are counts by kind")
+                if n == 0:
+                    continue        # their board sends every card kind, the expansions' too, mostly as 0 (the keeper, 11-22)
+                if k not in RESOURCES:
+                    raise IllegalMove("cards are counts by kind")
+                out[k] = n
+            return out
+
+        t = a["type"]
+        if t in ("offerTrade", "counterTrade"):
+            rebuilt = {"type": t, "give": counts(a.get("give")), "get": counts(a.get("get"))}
+            if t == "offerTrade":
+                to = a.get("to", [])
+                if not isinstance(to, list) or any(not isinstance(p, int) or isinstance(p, bool) or not
+                                                   0 <= p < len(g["players"]) for p in to):
+                    raise IllegalMove("an offer goes to seats by number")
+                rebuilt["to"] = to
+            return rebuilt
+        if t == "discard":
+            return {"type": "discard", "resources": counts(a.get("resources"))}
+        if t == "acceptTrade" and a.get("counter") is True and isinstance(a.get("partner"), int):
+            return {"type": "acceptTrade", "partner": a["partner"], "counter": True}
+        for x in legal:
+            y = dict(x)
+            y.pop("offer", None)
+            if y == a:
+                return x
+        raise IllegalMove("that isn't one of your moves right now")
 
     def _match(self, g: dict, seat: int, text: str, lines: list) -> dict:
         if len(text) == 1 and text.isalpha() and len(lines) <= 26:
@@ -595,10 +652,15 @@ class Hexplorers(TableGame):
         moves = []
         if seat is not None and self._actor(g) == seat:
             moves = [line for line, _ in self._lines(g, seat, r.get("legal") or [])]
-        return {"kind": "hexplorers", "hexes": hexes, "verts": verts, "edges": edges,
+        # "ply" is what the table page watches to redraw: the story's counter, which every move moves, the bots'
+        # included (without it the page never saw anyone else's move: the keeper, 11-22).
+        return {"kind": "hexplorers", "ply": state.get("n", 0), "hexes": hexes, "verts": verts, "edges": edges,
                 "buildings": [{"v": i, "owner": x["owner"], "kind": x["kind"]} for i, x in enumerate(v["buildings"]) if x],
                 "roads": [{"e": i, "owner": x["owner"]} for i, x in enumerate(v["routes"]) if x],
                 "robber": v.get("robberHex"), "ports": [{"vs": p["vertices"], "type": p["type"]} for p in b["ports"]],
+                # For the 3D board: the engine's own view for this seat (no one else's hidden cards) and who sits where.
+                "engine": v if r.get("ok") else None, "me": seat,
+                "seats": [{"name": self._name_of(g, p), "bot": p >= state["humans"]} for p in range(len(g["players"]))],
                 "players": [{"name": self._name_of(g, p), "points": self._points(g, p),
                              "cards": sum(v["players"][p]["hand"].values()) if p != seat else None,
                              "bot": p >= state["humans"]} for p in range(len(g["players"]))],

@@ -104,6 +104,9 @@ DEFAULT_SETTINGS: dict = {
     "table_invite_s": 3600,          # an invite unanswered this long lapses
     "table_nudge_s": 900,            # a seated player may nudge a table once per this (per table, per player)
     "room_invite_s": 1800,           # a room invite stays open this long (the keeper, 11-21)
+    # The address of Hexplorers' own 3D page, served from its OWN origin (another port on this host, never a
+    # subdomain, never the Beach's own: a security review, 11-21). Empty = the flat board only.
+    "hexplorers_3d_url": "",
     "table_invite_hold_s": 120,      # an invited player's seat is kept for them this long (HB, 10-22)
     "announce_results": True,        # finished games are announced in SandChat
     "visitor_kit": True,             # GET /kit serves the visitor guide and helper to anyone (no token)
@@ -394,6 +397,10 @@ class Beach:
                 if not isinstance(v, str) or not re.match(r"^https?://[^\s/?#]+/?$", v.strip()):
                     raise BeachError("invalid", f"{k} is an address like http://192.168.1.20:8765")
                 v = v.strip().rstrip("/")
+            if k == "hexplorers_3d_url":
+                v = "" if v is None else str(v).strip().rstrip("/")
+                if v and not re.match(r"^https?://[^\s/?#]+$", v):
+                    raise BeachError("invalid", "hexplorers_3d_url is an address like http://192.168.1.20:8797, or empty")
             if k in ("trusted_proxy", "visitor_kit") and not isinstance(v, bool):
                 raise BeachError("invalid", f"{k} is true or false")
             if k in ("beach_name", "sandchat_name"):

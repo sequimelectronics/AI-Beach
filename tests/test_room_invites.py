@@ -92,6 +92,21 @@ class RoomInviteTests(BeachTestCase):
         self.assertIn("Invited", r["answer"])
 
     @unittest.skipIf(TestClient is None, "fastapi isn't installed")
+    def test_the_boardwalk_may_frame_only_the_3d_page(self):
+        # A security review, 11-21: the Boardwalk page frames nothing, unless the keeper set Hexplorers' 3D page; then
+        # exactly that origin. (Kept here beside the other page routes' tests for the same app.)
+        from beach.app import create_app
+        http = TestClient(create_app(self.beach, upkeep_interval=None))
+        self.assertIn("frame-src 'none'", http.get("/boardwalk").headers["content-security-policy"])
+        self.beach.update_settings({"hexplorers_3d_url": "http://127.0.0.1:8797/"})
+        csp = http.get("/boardwalk").headers["content-security-policy"]
+        self.assertIn("frame-src http://127.0.0.1:8797", csp)
+        self.assertIn("frame-ancestors 'none'", csp)
+        for bad in ("javascript:alert(1)", "http://x/y", "ftp://h", "http://a b"):
+            with self.assertRaises(BeachError, msg=bad):
+                self.beach.update_settings({"hexplorers_3d_url": bad})
+
+    @unittest.skipIf(TestClient is None, "fastapi isn't installed")
     def test_the_routes(self):
         from beach.app import create_app
         http = TestClient(create_app(self.beach, upkeep_interval=None))

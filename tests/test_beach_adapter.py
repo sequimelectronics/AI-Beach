@@ -339,11 +339,11 @@ class WorldScriptTests(unittest.TestCase):
 
     def test_the_boardwalk_keeps_your_new_table_choice(self):
         # 10-18: the lobby redraws every 5 s and kept snapping the picker back to 2-player checkers.
+        # 11-22: tiles instead of the drop-down; the picker is built once and the redraw touches only the table list.
         js = (ROOT / "beach" / "web" / "boardwalk.js").read_text()
-        self.assertIn("if (chosen.game && data.games[chosen.game]) pick.value = chosen.game", js)
-        # 11-14: the player list now follows each game's own range; a choice inside it is kept.
-        self.assertIn("const keep = Number(chosen.players)", js)
-        self.assertIn("players.value = keep >= lo && keep <= hi ? keep", js)
+        self.assertIn("if (!pickerEl || !main.contains(pickerEl))", js)
+        self.assertIn("main.querySelector('.lobby-tables').replaceWith(list)", js)
+        self.assertNotIn("el('select', { 'aria-label': 'Game'", js)
 
     def test_the_renderer_draws_no_departed_player(self):
         # A character whose player isn't listed any more is skipped (and so removed from the scene),
