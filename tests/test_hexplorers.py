@@ -185,6 +185,7 @@ class GuardTests(unittest.TestCase):
             with self.assertRaises(IllegalMove, msg=bad):
                 g._act(state, 0, bad, legal)
         # Their board sends every card kind, mostly 0 (the keeper's first 3D trade, 11-22): zeros are fine.
+        state["pendingDiscards"] = {"0": 2}
         offer = g._act(state, 0, json.dumps({"type": "offerTrade", "give": {"wheat": 1, "paper": 0, "oil": 0},
                                              "get": {"brick": 1, "cloth": 0}, "to": []}), legal)
         self.assertEqual(offer, {"type": "offerTrade", "give": {"wheat": 1}, "get": {"brick": 1}, "to": []})
@@ -195,6 +196,39 @@ class GuardTests(unittest.TestCase):
             g._act(state, 0, json.dumps({"type": "offerTrade", "give": {"wheat": 1}, "get": {"ore": 1}, "to": [9]}), legal)
         self.assertEqual(g._act(state, 0, json.dumps({"type": "discard", "resources": {"ore": 2, "silver": 0}}), legal),
                          {"type": "discard", "resources": {"ore": 2}})
+
+    def test_rebuilt_moves_only_when_the_seat_may_make_them(self):
+        # A security review, 11-22: offer / counter / discard / take-a-counter are rebuilt only when this seat's own
+        # moves offer them right now (never leaving the engine as the only check).
+        g = hx.Hexplorers()
+        offer = json.dumps({"type": "offerTrade", "give": {"wheat": 1}, "get": {"brick": 1}, "to": [0, 1, 1, 2]})
+        self.assertEqual(g._act(self._table(), 0, offer, [])["to"], [1, 2])          # deduplicated, never yourself
+        for state, seat in ((self._table(phase="roll"), 0), (self._table(), 1),
+                            (self._table(trade={"proposer": 0, "counters": {}}), 0)):
+            with self.assertRaises(IllegalMove):
+                g._act(state, seat, offer, [])
+        with self.assertRaises(IllegalMove):                                          # nothing given
+            g._act(self._table(), 0, json.dumps({"type": "offerTrade", "give": {}, "get": {"ore": 1}}), [])
+        counter = json.dumps({"type": "counterTrade", "give": {"wood": 1}, "get": {"wool": 1}})
+        with self.assertRaises(IllegalMove):
+            g._act(self._table(), 1, counter, [])
+        self.assertEqual(g._act(self._table(), 1, counter, [{"type": "respondTrade", "accept": False}])["type"], "counterTrade")
+        discard = json.dumps({"type": "discard", "resources": {"ore": 1}})
+        with self.assertRaises(IllegalMove):
+            g._act(self._table(), 0, discard, [])
+        self.assertEqual(g._act(self._table(pendingDiscards={"0": 1}), 0, discard, [])["resources"], {"ore": 1})
+        take = json.dumps({"type": "acceptTrade", "partner": 2, "counter": True})
+        good = self._table(trade={"proposer": 0, "counters": {"2": {"give": {"wood": 1}, "get": {"wool": 1}}}})
+        self.assertEqual(g._act(good, 0, take, []), {"type": "acceptTrade", "partner": 2, "counter": True})
+        for bad_state, bad in ((good, json.dumps({"type": "acceptTrade", "partner": 1, "counter": True})),
+                               (good, json.dumps({"type": "acceptTrade", "partner": True, "counter": True})),
+                               (self._table(trade={"proposer": 1, "counters": {"2": {}}}), take)):
+            with self.assertRaises(IllegalMove, msg=bad):
+                g._act(bad_state, 0, bad, [])
+
+    def test_deep_json_is_refused_cleanly(self):
+        with self.assertRaises(IllegalMove):
+            hx.Hexplorers()._act(self._table(), 0, "[" * 1999, [])
 
     def test_counts_and_dice_never_share_a_shape(self):
         self.assertEqual(hx._cards({"wood": 1, "wheat": 2}), "1 wood, 2 wheat")
@@ -273,6 +307,15 @@ class EngineTests(unittest.TestCase):
             self.assertEqual({k: n for k, n in p["hand"].items() if n and k != "ore"}, {})
             self.assertEqual(p["hand"]["ore"], v["players"][i]["cards"])
         self.assertEqual(v["me"], 0)
+        # Every seat and a watcher (a security review, 11-22): no key, a zeroed dice stream, nobody else's cards by kind.
+        for viewer in (None, 0, 1, 2):
+            w = self.g.view(s, viewer)
+            e = w["engine"]
+            self.assertNotIn('"rngKey"', json.dumps(w))
+            self.assertEqual(e["rngState"], 0)
+            for p in e["players"]:
+                if p["id"] != viewer:
+                    self.assertEqual({k: n for k, n in p["hand"].items() if n and k != "ore"}, {})
         self.assertIn("@_a9lim and @treetowntree", v["credit"])
 
     def test_the_card_credits_the_makers_and_fits(self):

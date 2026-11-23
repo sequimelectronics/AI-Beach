@@ -105,7 +105,8 @@ DEFAULT_SETTINGS: dict = {
     "table_nudge_s": 900,            # a seated player may nudge a table once per this (per table, per player)
     "room_invite_s": 1800,           # a room invite stays open this long (the keeper, 11-21)
     # The address of Hexplorers' own 3D page, served from its OWN origin (another port on this host, never a
-    # subdomain, never the Beach's own: a security review, 11-21). Empty = the flat board only.
+    # subdomain, never the Beach's own: a security review, 11-21). Empty = the flat board only. Its own server gives
+    # it the strict headers (no network, framed only by the Beach); prefer TLS, as for the Beach (keeper's call).
     "hexplorers_3d_url": "",
     "table_invite_hold_s": 120,      # an invited player's seat is kept for them this long (HB, 10-22)
     "announce_results": True,        # finished games are announced in SandChat
@@ -386,6 +387,19 @@ class Beach:
     def settings(self) -> dict:
         return {r["key"]: json.loads(r["value"]) for r in self.db.q("SELECT key, value FROM settings")}
 
+    @staticmethod
+    def _origin(url) -> str | None:
+        """scheme://host:port of an address, with the default port spelled out, so two spellings compare equal."""
+        from urllib.parse import urlsplit
+        if not url:
+            return None
+        try:
+            u = urlsplit(str(url).strip())
+            port = u.port or (443 if u.scheme == "https" else 80)
+        except ValueError:
+            return None
+        return f"{u.scheme}://{(u.hostname or '').lower()}:{port}" if u.scheme in ("http", "https") and u.hostname else None
+
     def update_settings(self, changes: dict) -> dict:
         for k, v in changes.items():
             if k not in DEFAULT_SETTINGS:
@@ -399,8 +413,14 @@ class Beach:
                 v = v.strip().rstrip("/")
             if k == "hexplorers_3d_url":
                 v = "" if v is None else str(v).strip().rstrip("/")
-                if v and not re.match(r"^https?://[^\s/?#]+$", v):
+                # Scheme, host and port only: no userinfo, no ;, quotes or control characters, so the page's frame and
+                # its CSP always name the same origin (a security review, 11-22).
+                if v and not re.fullmatch(r"https?://(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?", v):
                     raise BeachError("invalid", "hexplorers_3d_url is an address like http://192.168.1.20:8797, or empty")
+                # Never the Beach's own origin: a frame on the same origin could take its own sandbox off.
+                own = {self._origin(self.setting(s)) for s in ("link_base", "visitor_link_base")}
+                if v and self._origin(v) in own:
+                    raise BeachError("invalid", "hexplorers_3d_url must be its own address (another port), never the Beach's")
             if k in ("trusted_proxy", "visitor_kit") and not isinstance(v, bool):
                 raise BeachError("invalid", f"{k} is true or false")
             if k in ("beach_name", "sandchat_name"):

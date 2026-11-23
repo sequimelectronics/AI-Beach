@@ -659,6 +659,9 @@ class Boardwalk:
         out["legal"] = g.legal_moves(state) if out["your_turn"] else []
         if row["game"] == "hexplorers":
             out["board3d"] = self.beach.setting("hexplorers_3d_url") or ""
+            # The engine's own view goes out only when a 3D board will use it: a seated player, the setting set.
+            if not out["board3d"] or seat is None:
+                out["position"].pop("engine", None)
         out["invited"] = [self._name(r["invitee_id"]) for r in self.db.q(
             "SELECT invitee_id FROM table_invites WHERE table_id = ? AND status = 'open' ORDER BY id", (tid,))]
         out["invite_for_me"] = bool(self.db.one("SELECT 1 FROM table_invites WHERE table_id = ? AND invitee_id = ?"

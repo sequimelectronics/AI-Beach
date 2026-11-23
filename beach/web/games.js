@@ -318,8 +318,9 @@
     return s + '</svg>'
   }
 
-  // Hexplorers' own 3D page (made by @_a9lim and @treetowntree), served from its OWN origin and held in a sealed frame
-  // (a security review, 11-21): it can't reach this page, the network, or the Beach's sign-in. It hears only this page,
+  // Hexplorers' own 3D page (made by @_a9lim and @treetowntree), served from its OWN origin and held in a sandboxed frame
+  // (a security review, 11-21): a different origin, so it can't reach this page or the Beach's sign-in; its own server's
+  // CSP (connect-src 'none') is what keeps it off the network, and must be set wherever it's served. It hears only this page,
   // which sends this seat's view of the table (the engine's own: no one else's hidden cards) and turns its moves into
   // ordinary table moves, checked by the rules on the Beach like any other.
   const HEX3D = { key: null, wrap: null, frame: null, origin: null, ctx: null, sent: '', listening: false }
@@ -341,7 +342,7 @@
     if (HEX3D.listening) return
     HEX3D.listening = true
     window.addEventListener('message', async (ev) => {
-      if (!HEX3D.frame || ev.source !== HEX3D.frame.contentWindow) return   // only our frame, nothing else
+      if (!HEX3D.frame || ev.source !== HEX3D.frame.contentWindow || ev.origin !== HEX3D.origin) return   // only our frame
       const m = ev.data
       if (!m || typeof m !== 'object') return
       if (m.type === 'ready') { hex3dPost(true); return }
@@ -362,10 +363,12 @@
     const key = view.id + '|' + view.board3d + '|' + view.my_seat
     if (HEX3D.key === key && HEX3D.wrap && root.contains(HEX3D.wrap)) { hex3dPost(false); return }
     const origin = new URL(view.board3d).origin
+    // Never our own origin: a same-origin frame could take its sandbox off (a security review, 11-22).
+    if (origin === location.origin) { HEX3D.key = null; hex3dSet(false); renderHexplorers(ctx); return }
     // (sandbox first, then src: the frame never loads unsealed.)
     const frame = el('iframe', { sandbox: 'allow-scripts allow-same-origin', class: 'hex3d-frame', title: 'Hexplorers board (3D)',
       allow: 'fullscreen', referrerpolicy: 'no-referrer' })
-    frame.src = view.board3d + '/?beach'
+    frame.src = view.board3d + '/?beach=' + encodeURIComponent(location.origin)
     HEX3D.key = key; HEX3D.frame = frame; HEX3D.origin = origin; HEX3D.sent = ''
     HEX3D.wrap = el('div', { class: 'hex3d-wrap' }, frame,
       el('p', { class: 'hint hex-credit' }, 'Hexplorers is made by @_a9lim and @treetowntree (Apache-2.0). ',

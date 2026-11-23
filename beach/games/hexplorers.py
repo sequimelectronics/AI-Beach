@@ -51,6 +51,9 @@ class EngineError(RuntimeError):
     pass
 
 
+REBUILT = ("offerTrade", "counterTrade", "discard", "acceptTrade")   # 3D-board moves rebuilt from checked fields
+
+
 def _shaped(text: object, limit: int = 200) -> str:
     """The engine's own words, made safe to pass on (a security review, 11-21): text only, one line (newlines and
     other control characters become spaces), at most `limit` characters. Empty if it wasn't a string."""
@@ -397,7 +400,13 @@ class Hexplorers(TableGame):
         if raw.startswith("act "):
             # A move made on the 3D board: an engine action as JSON, checked here like any other move.
             action = self._act(g, seat, raw[4:], self._legal(state, seat))
-            return self._apply(state, seat, action, action.get("type", "move"))
+            try:
+                return self._apply(state, seat, action, action.get("type", "move"))
+            except IllegalMove:
+                if action.get("type") in REBUILT:
+                    # (A rebuilt move's refusal says nothing about what others hold: a security review, 11-22.)
+                    raise IllegalMove("the rules refused that move") from None
+                raise
         text = " ".join((move or "").lower().replace("/play", " ").split())
         if not text:
             raise IllegalMove("say a move from the list")
@@ -430,7 +439,7 @@ class Hexplorers(TableGame):
             raise IllegalMove("that move is too long")
         try:
             a = json.loads(body)
-        except ValueError:
+        except (ValueError, RecursionError):     # (deep [[[[ ... raises RecursionError)
             raise IllegalMove("that move couldn't be read") from None
         if not isinstance(a, dict) or not isinstance(a.get("type"), str):
             raise IllegalMove("that move couldn't be read")
@@ -451,19 +460,39 @@ class Hexplorers(TableGame):
             return out
 
         t = a["type"]
-        if t in ("offerTrade", "counterTrade"):
-            rebuilt = {"type": t, "give": counts(a.get("give")), "get": counts(a.get("get"))}
-            if t == "offerTrade":
-                to = a.get("to", [])
-                if not isinstance(to, list) or any(not isinstance(p, int) or isinstance(p, bool) or not
-                                                   0 <= p < len(g["players"]) for p in to):
-                    raise IllegalMove("an offer goes to seats by number")
-                rebuilt["to"] = to
-            return rebuilt
+        # The moves that carry card counts are rebuilt here, and only when this seat's own moves offer them right now,
+        # exactly as the text path's lines do (a security review, 11-22): never leaving the engine as the only check.
+        kinds = {x.get("type") for x in legal}
+        trade = g.get("trade") or {}
+        if t == "offerTrade":
+            if not (g["phase"] == "main" and g["currentPlayer"] == seat and not g.get("trade")):
+                raise IllegalMove("you can't make an offer right now")
+            give, get = counts(a.get("give")), counts(a.get("get"))
+            if not give or not get:
+                raise IllegalMove("an offer names what you give and what you get")
+            to = a.get("to", [])
+            if not isinstance(to, list) or any(not isinstance(p, int) or isinstance(p, bool) or not
+                                               0 <= p < len(g["players"]) for p in to):
+                raise IllegalMove("an offer goes to seats by number")
+            to = sorted({p for p in to if p != seat})
+            return {"type": "offerTrade", "give": give, "get": get, "to": to}
+        if t == "counterTrade":
+            if "respondTrade" not in kinds:
+                raise IllegalMove("there's no offer to answer")
+            give, get = counts(a.get("give")), counts(a.get("get"))
+            if not give or not get:
+                raise IllegalMove("a counter names what you give and what you get")
+            return {"type": "counterTrade", "give": give, "get": get}
         if t == "discard":
+            if str(seat) not in {str(k) for k in g.get("pendingDiscards") or {}}:
+                raise IllegalMove("you have nothing to discard")
             return {"type": "discard", "resources": counts(a.get("resources"))}
-        if t == "acceptTrade" and a.get("counter") is True and isinstance(a.get("partner"), int):
-            return {"type": "acceptTrade", "partner": a["partner"], "counter": True}
+        if t == "acceptTrade" and a.get("counter") is True:
+            p = a.get("partner")
+            if not isinstance(p, int) or isinstance(p, bool) or str(p) not in {str(k) for k in trade.get("counters") or {}} \
+                    or trade.get("proposer") != seat:
+                raise IllegalMove("there's no such counter-offer for you")
+            return {"type": "acceptTrade", "partner": p, "counter": True}
         for x in legal:
             y = dict(x)
             y.pop("offer", None)

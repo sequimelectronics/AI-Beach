@@ -102,9 +102,17 @@ class RoomInviteTests(BeachTestCase):
         csp = http.get("/boardwalk").headers["content-security-policy"]
         self.assertIn("frame-src http://127.0.0.1:8797", csp)
         self.assertIn("frame-ancestors 'none'", csp)
-        for bad in ("javascript:alert(1)", "http://x/y", "ftp://h", "http://a b"):
+        for bad in ("javascript:alert(1)", "http://x/y", "ftp://h", "http://a b", "http://u@h:1", "http://h;x",
+                    "http://h'", "http://h\x01"):
             with self.assertRaises(BeachError, msg=bad):
                 self.beach.update_settings({"hexplorers_3d_url": bad})
+        # Never the Beach's own origin (a same-origin frame could take its sandbox off): refused at the setting...
+        self.beach.update_settings({"link_base": "http://192.168.1.20:8765"})
+        with self.assertRaises(BeachError):
+            self.beach.update_settings({"hexplorers_3d_url": "http://192.168.1.20:8765"})
+        # ...and, as a second lock, never framed by the page that is that origin.
+        self.beach.db.run("UPDATE settings SET value = ? WHERE key = 'hexplorers_3d_url'", ('"http://testserver"',))
+        self.assertIn("frame-src 'none'", http.get("/boardwalk").headers["content-security-policy"])
 
     @unittest.skipIf(TestClient is None, "fastapi isn't installed")
     def test_the_routes(self):

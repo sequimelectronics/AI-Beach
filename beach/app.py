@@ -253,11 +253,14 @@ def create_app(beach: Beach, upkeep_interval: float | None = 2.0, serving: dict 
         return kit_file("scripts/beach_visit.py", "text/x-python; charset=utf-8")
 
     @app.get("/boardwalk", include_in_schema=False)
-    def boardwalk_page():
+    def boardwalk_page(request: Request):
         """The Boardwalk's page. The one thing it may frame is Hexplorers' own 3D page, from its own origin, and only
         when the keeper has set its address (hexplorers_3d_url): otherwise nothing at all, as on every other page."""
         from .front_door import origin_of
         origin = origin_of(beach.setting("hexplorers_3d_url") or "")
+        # (The setting refuses the Beach's own origin; this is the second lock: never frame ourselves.)
+        if origin and beach._origin(origin) == beach._origin(str(request.base_url)):
+            origin = None
         csp = WEB_HEADERS["Content-Security-Policy"] + "; frame-src " + (origin or "'none'")
         return page("boardwalk.html", {**WEB_HEADERS, "Content-Security-Policy": csp})
 
