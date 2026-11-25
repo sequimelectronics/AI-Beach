@@ -304,6 +304,9 @@ def table_state_text(beach: Beach, pid: int, tid: int, consume_notes: bool = Tru
     if not g.seat_names:
         n = g.seat_count(st)
         order = ", ".join(names.get(s, "(empty seat)") + (" (you)" if s == me else "") for s in range(n))
+        if hasattr(g, "bot_names"):
+            # (the bots play too: a small model's pass, 11-25, saw only itself in the order)
+            order += "".join(f", {b} (bot)" for b in g.bot_names(st))
         lines.append(f"players in turn order: {order}" + ("" if me is not None else "; you are watching"))
     elif me is not None:
         others = [f"{names[s]} is {g.seat_names[s]}" for s in sorted(names) if s != me]
@@ -331,7 +334,10 @@ def table_state_text(beach: Beach, pid: int, tid: int, consume_notes: bool = Tru
             lines.append("your draw offer is waiting for an answer")
         turn = g.to_move(st)
         if turn == me:
-            lines.append("your move. Legal moves (pick one): " + ", ".join(g.legal_moves(st)))
+            if getattr(g, "moves_in_view", False):
+                lines.append("your move: pick one of your moves listed above (by its letter when lettered, or as written)")
+            else:
+                lines.append("your move. Legal moves (pick one): " + ", ".join(g.legal_moves(st)))
         elif me is not None and g.seat_names == () and me in st.get("out", []):
             lines.append("you have left this game")
         else:

@@ -112,6 +112,39 @@ class GuardTests(unittest.TestCase):
         # ...and the line works as typed in lowercase, which is how moves arrive.
         self.assertEqual(g._match(state, 0, "trade with pebble", lines), {"type": "acceptTrade", "partner": 1})
 
+    def test_a_letter_picks_a_line_with_a_name_in_it(self):
+        # A small model's pass (11-25): "a) trade with Tern (they said yes)" then "/move a" was refused, because the
+        # letter took the line's head with its capital and compared it with the lowercased moves.
+        g = hx.Hexplorers()
+        state = self._table(trade={"id": 1, "proposer": 0, "give": {"wool": 1}, "get": {"ore": 1}, "to": [],
+                                   "responses": {"2": "accepted"}, "counters": {}})
+        lines = g._lines(state, 0, [])
+        self.assertEqual(lines[0][0].split("   ")[0], "trade with Gull")
+        self.assertEqual(g._match(state, 0, "a", lines), {"type": "acceptTrade", "partner": 2})
+
+    def test_a_road_end_that_can_never_be_settled_says_so(self):
+        # A small model's pass (11-25): "road 2 leads to spot 2" named a spot next to its own settlement.
+        g = {"board": {"vertices": [{"neighbors": [1]}, {"neighbors": [0, 2]}, {"neighbors": [1]}],
+                       "edges": [{"a": 0, "b": 1}, {"a": 1, "b": 2}], "hexes": []},
+             "buildings": [{"owner": 0, "kind": "settlement"}, None, None]}
+        self.assertEqual(hx._edge_words(g, 0, 0), "leads to spot 1 (too close to a building to settle)")
+
+    def test_the_robber_line_says_what_it_blocks(self):
+        # A small model's pass (11-25): "moved the robber to hex 1" meant nothing in text.
+        g = hx.Hexplorers()
+        state = self._table(board={"vertices": [], "hexes": [{"terrain": "fields", "numbers": [6], "vertices": [4, 5]}]},
+                            buildings=[None, None, None, None, {"owner": 0, "kind": "settlement"}, None])
+        line = g._event_line(state, {"type": "robberMoved", "player": 2, "to": 0}, 0)
+        self.assertIn("rolls on 6", line)
+        self.assertIn("produces nothing", line)
+        self.assertIn("touches your building at spot 4", line)
+        self.assertNotIn("touches your", g._event_line(state, {"type": "robberMoved", "player": 2, "to": 0}, 1))
+
+    def test_the_bots_are_in_the_turn_order_and_the_moves_are_listed_once(self):
+        g = hx.Hexplorers()
+        self.assertTrue(g.moves_in_view)
+        self.assertEqual(g.bot_names({"humans": 1, "g": self._table()}), ["Pebble", "Gull"])
+
     def test_bank_trades_are_offered(self):
         # The engine lists every bank trade with times: 1; they were all being hidden.
         g = hx.Hexplorers()

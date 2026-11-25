@@ -191,6 +191,11 @@ def _edge_words(g: dict, e: int, seat: int) -> str:
         b = g["buildings"][v]
         if b and b["owner"] == seat:
             continue
+        near = [n for n in g["board"]["vertices"][v].get("neighbors", []) if g["buildings"][n]]
+        if b or near:
+            # (a spot next to any building can never be settled: say so, so "leads to" isn't read as a plan)
+            ends.append(f"spot {v} (too close to a building to settle)")
+            continue
         ends.append(f"spot {v} ({_spot_words(g, v)})")
     return "leads to " + "; ".join(ends) if ends else "joins your own pieces"
 
@@ -272,6 +277,14 @@ class Hexplorers(TableGame):
 
     def seat_count(self, state: dict) -> int:
         return state["humans"]
+
+    def bot_names(self, state: dict) -> list[str]:
+        """The bots' names, in their seats' order after the people (Gull, Tern)."""
+        g = state["g"]
+        return [self._name_of(g, p) for p in range(state["humans"], len(g["players"]))]
+
+    # The move list is part of the position text: the card needn't repeat it as one comma list.
+    moves_in_view = True
 
     def seat_label(self, state: dict, s: int) -> str:
         return ("red", "blue", "white", "orange")[s]
@@ -504,7 +517,8 @@ class Hexplorers(TableGame):
         if len(text) == 1 and text.isalpha() and len(lines) <= 26:
             i = ord(text) - ord("a")
             if 0 <= i < len(lines):
-                text = lines[i][0].split("   ")[0]
+                # (lowercased like typed moves: a line may hold a name, "trade with Tern": a small model's pass, 11-25)
+                text = lines[i][0].split("   ")[0].lower()
         heads = [(line.split("   ")[0], a) for line, a in lines]
         if text.startswith("offer"):
             m = re.match(r"offer\s+(.+?)\s+for\s+(.+)$", text)
@@ -606,7 +620,13 @@ class Hexplorers(TableGame):
         if t in ("roadBuilt", "setupRoadPlaced"):
             return f"{you(e['player'])} built road {e['edge']}."
         if t == "robberMoved":
-            return f"{you(e['player'])} moved the robber to hex {e['to']}."
+            h = e["to"]
+            line = f"{you(e['player'])} moved the robber to hex {h}: {_hex_words(g, h, robber=False)}, which now produces nothing"
+            mine = [v for v in g["board"]["hexes"][h].get("vertices", [])
+                    if viewer is not None and (g["buildings"][v] or {}).get("owner") == viewer]
+            if mine:
+                line += f"; it touches your building{'s' if len(mine) > 1 else ''} at spot {', '.join(map(str, mine))}"
+            return line + "."
         if t == "stolen":
             if viewer in (e["thief"], e["victim"]):
                 return f"{you(e['thief'])} stole 1 {e['resource']} from {you(e['victim'])}."
