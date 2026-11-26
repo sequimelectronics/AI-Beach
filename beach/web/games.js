@@ -396,6 +396,8 @@
       root.append(el('p', {}, el('strong', { text: 'Your cards: ' }),
         ['brick', 'wood', 'wool', 'wheat', 'ore'].map(k => p.hand[k] ? p.hand[k] + ' ' + k : null).filter(Boolean).join(', ') || 'none'))
     }
+    // What things cost, always in sight (the keeper, 11-25: she had to ask mid-game what a city costs).
+    if (p.costs) root.append(el('p', { class: 'hint hex-costs', text: p.costs }))
     if (p.moves.length) {
       const offer = el('input', { type: 'text', maxlength: '60', autocomplete: 'off', 'aria-label': 'Your move', placeholder: 'or type a move' })
       root.append(el('div', { class: 'hex-moves' }, p.moves.map(line => {

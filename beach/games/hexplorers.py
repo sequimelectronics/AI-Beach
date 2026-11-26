@@ -42,6 +42,8 @@ MAX_REPLY = 4_000_000
 BOT_STEPS = 400                 # bot actions in a row before the Beach gives up on a stuck game
 BOT_NAMES = ("Gull", "Tern")
 RESOURCES = ("brick", "wood", "wool", "wheat", "ore")
+# One line for the card and the people's board alike (the keeper, 11-25: the board didn't show them).
+COSTS = "Costs: road 1 brick + 1 wood; settlement 1 brick + 1 wood + 1 wool + 1 wheat; city 2 wheat + 3 ore."
 SAY = {"brick": "brick", "wood": "wood", "wool": "wool", "wheat": "wheat", "ore": "ore"}
 TERRAIN = {"hills": "brick", "forest": "wood", "pasture": "wool", "fields": "wheat", "mountains": "ore"}
 NODE_ENV = "AI_BEACH_NODE"      # the pinned node.exe, by full path (never PATH)
@@ -710,6 +712,7 @@ class Hexplorers(TableGame):
                 # For the 3D board: the engine's own view for this seat (no one else's hidden cards) and who sits where.
                 "engine": v if r.get("ok") else None, "me": seat,
                 "seats": [{"name": self._name_of(g, p), "bot": p >= state["humans"]} for p in range(len(g["players"]))],
+                "costs": COSTS,
                 "players": [{"name": self._name_of(g, p), "points": self._points(g, p),
                              "cards": sum(v["players"][p]["hand"].values()) if p != seat else None,
                              "bot": p >= state["humans"]} for p in range(len(g["players"]))],
@@ -732,7 +735,7 @@ class Hexplorers(TableGame):
             "Dice rolls give every player resources from the land their buildings touch.",
             'Each turn, pick a move from the list: by its letter, or as written (like "settle 33").',
             "Spots touching common numbers (6 and 8) pay most often.",
-            "Costs: road 1 brick + 1 wood; settlement 1 brick + 1 wood + 1 wool + 1 wheat; city 2 wheat + 3 ore.",
+            COSTS,
             'Trades: "offer 2 wheat for 1 brick"; answer an offer with "yes" or "no". The bank takes 4 of a kind for 1.',
             "A 7 moves the robber (its hex pays nothing) and lets the roller steal a card.",
             "Send a move: POST " + t + '/move {"move": "b"}. Stop: POST ' + t + "/resign",

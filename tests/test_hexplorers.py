@@ -112,6 +112,13 @@ class GuardTests(unittest.TestCase):
         # ...and the line works as typed in lowercase, which is how moves arrive.
         self.assertEqual(g._match(state, 0, "trade with pebble", lines), {"type": "acceptTrade", "partner": 1})
 
+    def test_the_costs_are_on_the_card_and_the_board(self):
+        # The keeper, 11-25: the 2D board didn't show what a city costs; the card and the board share one line.
+        self.assertIn(hx.COSTS, hx.Hexplorers().card(1))
+        self.assertIn("city 2 wheat + 3 ore", hx.COSTS)
+        js = (Path(__file__).resolve().parents[1] / "beach" / "web" / "games.js").read_text(encoding="utf-8")
+        self.assertIn("p.costs", js)
+
     def test_a_letter_picks_a_line_with_a_name_in_it(self):
         # A small model's pass (11-25): "a) trade with Tern (they said yes)" then "/move a" was refused, because the
         # letter took the line's head with its capital and compared it with the lowercased moves.
