@@ -383,5 +383,41 @@ class BrowserPicturesTests(unittest.TestCase):
         self.assertLess(body.index("in BROWSERS and cfg.get"), body.index("pics = make_pictures(cfg)"))
 
 
+class LlamaServerKeyTests(unittest.TestCase):
+    """A security review, 11-26: the server's key goes in its environment, never its command line, so the launch line
+    is the same every show (the keeper approves it once) and the key isn't in the process list or the guard's record."""
+
+    def _launch(self, extra_args=None):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            paths = []
+            for name in ("llama-server.exe", "model.gguf", "mmproj.gguf"):
+                p = os.path.join(d, name)
+                Path(p).write_bytes(b"x")
+                paths.append(p)
+            with mock.patch.object(describer.subprocess, "Popen") as popen, \
+                    mock.patch.object(describer.LlamaServerDescriber, "_wait_ready"):
+                popen.return_value.poll.return_value = 0
+                srv = describer.LlamaServerDescriber(*paths, extra_args=extra_args)
+            return srv, popen.call_args
+
+    def test_the_key_is_in_the_environment_not_the_command_line(self):
+        srv, call = self._launch()
+        args, env = call.args[0], call.kwargs["env"]
+        self.assertNotIn("--api-key", args)
+        self.assertNotIn(srv.api_key, " ".join(args))
+        self.assertEqual(env["LLAMA_API_KEY"], srv.api_key)
+        self.assertGreaterEqual(len(srv.api_key), 24)
+
+    def test_the_launch_line_is_the_same_every_time(self):
+        a, b = self._launch()[1].args[0], self._launch()[1].args[0]
+        same = lambda xs: [x for x in xs if not os.path.isabs(x)]     # (only the test's temp-folder paths differ)
+        self.assertEqual(same(a), same(b))
+
+    def test_a_key_in_extra_args_is_refused(self):
+        with self.assertRaises(DescriberError):
+            self._launch(extra_args=["--api-key", "x"])
+
+
 if __name__ == "__main__":
     unittest.main()

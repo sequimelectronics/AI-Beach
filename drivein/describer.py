@@ -247,7 +247,8 @@ class LlamaServerDescriber(OpenAIDescriber):
     """Starts llama.cpp's llama-server for the show and stops it after (the default way).
 
     Kept to the rules Pharos set for the bake-off: launched by full path (never from PATH), 127.0.0.1 only, its own
-    port, a fresh random --api-key every start (llama-server otherwise answers any web page), --no-webui."""
+    port, a fresh random API key every start, handed over in its environment, never its command line (llama-server
+    otherwise answers any web page), --no-webui."""
 
     def __init__(self, server: str, model: str, mmproj: str, port: int = 8805, gpu_layers: int = 99,
                  ctx: int = 4096, timeout: float = DEFAULT_TIMEOUT_S, prompts: dict | None = None,
@@ -256,13 +257,20 @@ class LlamaServerDescriber(OpenAIDescriber):
             if not os.path.isabs(path) or not os.path.isfile(path):
                 raise DescriberError(f'vision "{label}" must be the full path of a file that exists (got {path!r})')
         key = secrets.token_urlsafe(24)
+        # The key goes to llama-server through its environment (LLAMA_API_KEY), never on the command line: so it isn't
+        # in the process list or the inference guard's record, and the launch line is the same every show, so the
+        # keeper can approve it once (a security review, 11-26). It is still fresh and random every start.
         args = [server, "-m", model, "--mmproj", mmproj, "--host", "127.0.0.1", "--port", str(int(port)),
-                "--api-key", key, "--no-webui", "-c", str(int(ctx)), "-ngl", str(int(gpu_layers)), "--jinja"]
+                "--no-webui", "-c", str(int(ctx)), "-ngl", str(int(gpu_layers)), "--jinja"]
         args += [str(a) for a in (extra_args or [])]
+        if any(str(a).startswith("--api-key") for a in args):
+            raise DescriberError("leave --api-key out of extra_args: the projector sets a fresh key itself")
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("LLAMA_API_KEY", "LLAMA_ARG_API_KEY"))}
+        env["LLAMA_API_KEY"] = key
         self._log = open(log_path, "ab") if log_path else subprocess.DEVNULL
         flags = 0x08000000 if os.name == "nt" else 0                       # CREATE_NO_WINDOW
         self.proc = subprocess.Popen(args, stdout=self._log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                     creationflags=flags)
+                                     creationflags=flags, env=env)
         super().__init__(f"http://127.0.0.1:{int(port)}/v1", api_key=key, timeout=timeout, prompts=prompts)
         self._wait_ready()
 

@@ -417,8 +417,10 @@ narration carried the history. Two things we measured on it:
 - **The describer's words go to the Beach** like the show's own words: kept in memory during the show, never stored.
 - **The name net is a net, not a guarantee.** It catches names written the usual way ("Firstname Lastname"); it can't
   catch a name written in lower case or a single first name. The prompt does most of the work.
-- **llama-server** answers any web page by default, so the projector always starts it with a new random `--api-key`,
-  on `127.0.0.1`, with `--no-webui`. If you run your own llama-server (way B), do the same.
+- **llama-server** answers any web page by default, so the projector always starts it with a new random API key,
+  on `127.0.0.1`, with `--no-webui`. The key goes in its environment (`LLAMA_API_KEY`), not on its command line, so it
+  stays out of the process list and the launch line is the same every show (a guard that checks new programs can
+  approve it once). If you run your own llama-server (way B), do the same, or use `--api-key-file`.
 - **Your own command** runs with your Windows account's rights, like any program you start. Point it only at a
   program you trust.
 
