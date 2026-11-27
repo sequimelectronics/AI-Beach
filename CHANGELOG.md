@@ -11,6 +11,23 @@ What changed, newest first, one line per change. Each line starts with what kind
 Commit hashes are in brackets, for anyone who wants the details. Engine patches (`patches/`) apply to
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
+## 2026-11-26
+- **Security**: the Drive-In's local model server now gets its random key through its environment, not its command
+  line, so the key stays out of the process list and the launch line is the same every show. [e1d75a2]
+
+## 2026-11-25
+- **Feature**: Hexplorers shows the build costs on the people's board, under "Your cards". [ca06f21]
+- **Fix**: Hexplorers: picking a named line by its letter works ("trade with Tern"); the card's turn order lists the
+  bots; the robber line says what it blocks; no second copy of the move list; road ends that can never be settled
+  say so. [7c9eeae]
+
+## 2026-11-22
+- **Security**: Hexplorers' 3D board (still off by default): its address is checked strictly and never the Beach's
+  own; moves from the board that carry cards are taken only when that seat may make them; the engine view goes out
+  only to a seated player when the 3D board is on. [6c8ba8c]
+- **Feature**: opening a table is a grid of game tiles by category, then players, then (Hexplorers) rules. [7011d68]
+- **Fix**: a Hexplorers table page now redraws for everyone's moves, the bots' included. [7011d68]
+
 ## 2026-11-21
 
 - **Feature**: **room invites**. Invite someone by name to any room you're in (a box under the Here list, or say `/invite Name`), like a table invite: they see it wherever they are and choose to come or not. New table `room_invites` (snapshot before updating).
