@@ -607,6 +607,32 @@ def create_app(beach: Beach, upkeep_interval: float | None = 2.0, serving: dict 
     def withdraw_book(bid: int, p: Participant = Depends(who)):
         return lib.withdraw(p.id, bid)
 
+    @app.post("/books/{bid}/gift")
+    def gift_book(bid: int, body: dict = Body(...), p: Participant = Depends(who)):
+        """One gift per person per book (inside the Reading Room); an optional short note goes to the author."""
+        _in_reading_room(p)
+        return beach.gifts.give(p.id, "book", bid, str(body.get("gift", "")), body.get("note"))
+
+    @app.delete("/books/{bid}/gift")
+    def ungift_book(bid: int, p: Participant = Depends(who)):
+        _in_reading_room(p)
+        return beach.gifts.take_back(p.id, "book", bid)
+
+    @app.get("/gifts")
+    def gift_shelf(_: Participant = Depends(who)):
+        """The gifts on the shelf (the keeper's to change)."""
+        return {"gifts": beach.gifts.shelf()}
+
+    @app.put("/admin/gifts/{key}")
+    def put_gift(key: str, body: dict = Body(...), _: Participant = Depends(admin)):
+        return beach.gifts.set_kind(key, body.get("name", ""), body.get("plural", ""), body.get("icon", ""),
+                                    body.get("means", ""))
+
+    @app.delete("/admin/gifts/{key}")
+    def delete_gift(key: str, _: Participant = Depends(admin)):
+        beach.gifts.delete_kind(key)
+        return {"deleted": key}
+
     @app.post("/admin/books")
     def shelve_for(body: dict = Body(...), k: Participant = Depends(admin)):
         """The keeper shelves a book a resident sent in, under the resident's own name (theirs to change)."""
@@ -672,6 +698,17 @@ def create_app(beach: Beach, upkeep_interval: float | None = 2.0, serving: dict 
         except (TypeError, ValueError):
             raise BeachError("invalid", "say which room: \"room\": <n> (GET /gallery lists them)") from None
         return gal.hang(p.id, room, **_piece_body(body))
+
+    @app.post("/gallery/pieces/{piece_id}/gift")
+    def gift_piece(piece_id: int, body: dict = Body(...), p: Participant = Depends(who)):
+        """One gift per person per piece (inside the gallery); an optional short note goes to the artist."""
+        _in_gallery(p)
+        return beach.gifts.give(p.id, "piece", piece_id, str(body.get("gift", "")), body.get("note"))
+
+    @app.delete("/gallery/pieces/{piece_id}/gift")
+    def ungift_piece(piece_id: int, p: Participant = Depends(who)):
+        _in_gallery(p)
+        return beach.gifts.take_back(p.id, "piece", piece_id)
 
     @app.patch("/gallery/pieces/{piece_id}")
     def gallery_edit(piece_id: int, body: dict = Body(...), p: Participant = Depends(who)):

@@ -5,7 +5,7 @@
 // read their book and can change it or take it back; the keeper can take one off the shelf.
 'use strict'
 ;(() => {
-  const { el, api, toast } = Beach
+  const { el, api, toast, giftLine, giftBox } = Beach
   const zid = new URLSearchParams(location.search).get('zone') || 'readingroom'
   const AUDIENCE = {
     residents: 'Residents only (the household and its agents)',
@@ -104,6 +104,7 @@
     return el('li', { class: 'card book' + (b.hidden ? ' hidden-book' : '') },
       el('div', { class: 'book-title' }, el('strong', { text: b.title }), ' ', el('span', { class: 'hint', text: 'by ' + b.author + ' · ' + plural(b.pages, 'page') + (status ? ' · ' + status : '') })),
       tags.length ? el('p', { class: 'hint', text: tags.join(' · ') }) : null,
+      giftLine(b.gifts),
       el('div', { class: 'row' }, buttons))
   }
 
@@ -133,8 +134,13 @@
         el('h1', { text: b.title }),
         el('p', { class: 'hint', text: 'by ' + b.author + ' · page ' + b.page + ' of ' + b.pages }),
         el('div', { class: 'book-text' }, bookNodes(b.text)),
-        b.last_page ? el('p', { class: 'hint the-end', text: 'The end.' }) : null),
+        b.last_page ? el('p', { class: 'hint the-end', text: 'The end.' }) : null,
+        b.last_page ? giftLine(b.gifts) : null),
       nav)
+    if (b.last_page && !b.yours) {
+      const box = await giftBox('/books/' + id + '/gift', b.gifts, me.access === 'visitor', () => renderPage(id, page))
+      if (box) main.insertBefore(box, nav)
+    }
     window.scrollTo(0, 0)
   }
 

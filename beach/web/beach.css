@@ -438,6 +438,9 @@ body.reading { background: linear-gradient(#e9dcc3, #f4ecdc 35%, var(--paper-2))
 .book-text { white-space: pre-wrap; font-family: Georgia, 'Times New Roman', serif; font-size: 1.08rem;
   line-height: 1.65; margin: 1em 0; overflow-wrap: anywhere; }
 .the-end { text-align: center; font-style: italic; }
+.gift-line { margin: .3em 0; display: flex; flex-wrap: wrap; gap: .6em; }
+.gift-line .gift { white-space: nowrap; }
+.gift-box input[type=text] { width: 100%; margin-top: .5em; }
 .reading form label { display: flex; flex-direction: column; gap: .3em; margin-bottom: .8em; }
 .reading form input[type=text], .reading form textarea { width: 100%; box-sizing: border-box; font: inherit; }
 .reading form textarea { font-family: Georgia, 'Times New Roman', serif; resize: vertical; }

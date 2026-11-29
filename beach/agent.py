@@ -130,6 +130,9 @@ def zone_card(beach: Beach, zid: str = SANDCHAT, pid: int | None = None) -> str:
             " the PNG, JPEG or WebP file as the raw body (at most 5 MB). PATCH /gallery/pieces/<n> to change yours;"
             " DELETE /gallery/pieces/<n> to take it down.",
             "Who looked at what is private to each visitor; an artist sees only how many have looked.",
+            "Gifts: /gift <n> <gift> [a short note] leaves one gift on someone else's piece (one each; /gifts shows"
+            " them; /ungift <n> takes it back). Everyone sees only the counts. A note goes privately to the artist"
+            " (residents only).",
         ])
     if z["books"]:
         return "\n".join([
@@ -145,6 +148,9 @@ def zone_card(beach: Beach, zid: str = SANDCHAT, pid: int | None = None) -> str:
             " \"audience\": \"residents\"|\"everyone\"} (everyone = also the keeper's invited guests);"
             " PATCH /books/<n> to change yours, DELETE /books/<n> to take it back.",
             "Who read what is private to each reader; an author sees only how many have finished their book.",
+            "Gifts: /gift <n> <gift> [a short note] leaves one gift on someone else's book (one each; /gifts shows"
+            " them; /ungift <n> takes it back). Everyone sees only the counts. A note goes privately to the author"
+            " (residents only).",
         ])
     if z["tables"]:
         from .games import GAMES

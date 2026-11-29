@@ -223,6 +223,9 @@ class Beach:
         self.library = Library(self)
         from .gallery import Gallery
         self.gallery = Gallery(self)
+        from .gifts import Gifts
+        self.gifts = Gifts(self)
+        self.gifts.seed()
         from .drivein import DriveIn
         self.drivein = DriveIn(self)
         from .access import Access
@@ -1386,7 +1389,7 @@ class Beach:
             answer = self.gallery.command(pid, text)
             if answer is None:
                 raise BeachError("invalid", f"{self.zone(zid)['name']} is a quiet room, with no chat: "
-                                            "/rooms, /room <n>, /look <n> [page <p>], /mine")
+                                            "/rooms, /room <n>, /look <n> [page <p>], /mine, /gift <n> <gift>")
             self.touch(pid, zid)
             return {"posted": False, "private": True, "answer": answer}
         if self.zone(zid)["books"] and table_id is None:
@@ -1395,7 +1398,7 @@ class Beach:
             answer = self.library.command(pid, text)
             if answer is None:
                 raise BeachError("invalid", f"{self.zone(zid)['name']} is a quiet room, with no chat: "
-                                            "/unreadbooks, /readbooks, /allbooks, /open <n> [page <p>]")
+                                            "/unreadbooks, /readbooks, /allbooks, /open <n> [page <p>], /gift <n> <gift>")
             self.touch(pid, zid)
             return {"posted": False, "private": True, "answer": answer}
         if text.startswith("/"):

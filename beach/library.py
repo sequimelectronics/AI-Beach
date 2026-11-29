@@ -170,6 +170,7 @@ class Library:
         if row["author_id"] != pid:
             raise self._err("forbidden", "only its author can take a book back")
         self.db.run("DELETE FROM book_reads WHERE book_id = ?", (bid,))
+        self.beach.gifts.forget("book", bid)
         self.db.run("DELETE FROM books WHERE id = ?", (bid,))
         return {"withdrawn": bid, "title": row["title"]}
 
@@ -210,7 +211,8 @@ class Library:
                "shelf": row["shelf"],
                "words": len(row["body"].split()), "pages": n, "added_at": row["created_at"],
                "read": bool(mine and mine["finished_at"]),
-               "page_reached": mine["page"] if mine else 0}
+               "page_reached": mine["page"] if mine else 0,
+               "gifts": self.beach.gifts.tally(pid, "book", bid)}
         if row["author_id"] == pid:
             out["yours"] = True
             out["finished_by"] = self._finished_by_others(row)
@@ -268,12 +270,16 @@ class Library:
                 where = f", page {b['page_reached']} of {b['pages']}"
             tags = " (yours)" if b.get("yours") else ""
             tags += " [hidden by the keeper]" if b.get("hidden") else ""
+            tags += f" [gifts: {b['gifts']['text']}]" if b["gifts"]["text"] else ""
             lines.append(f'{b["id"]}. "{b["title"]}" by {b["author"]}: {b["pages"]} '
                          f'page{"s" if b["pages"] != 1 else ""}{where}{tags}')
         return "\n".join(lines)
 
     def command(self, pid: int, text: str) -> str | None:
         """A Reading Room command said in the room; None if it isn't one."""
+        gift = self.beach.gifts.command(pid, "book", text)
+        if gift is not None:
+            return gift
         words = text.strip().split()
         if not words or words[0].lower() not in COMMANDS:
             return None
@@ -300,9 +306,19 @@ class Library:
         return page_text(b)
 
 
+def _gift_line(b: dict) -> str:
+    g = b.get("gifts") or {}
+    has = f" Gifts so far: {g['text']}." if g.get("text") else ""
+    if b.get("yours"):
+        return has
+    if g.get("yours"):
+        return has + " (You gave one.)"
+    return has + f" If it gave you something, you can leave a gift: /gift {b['id']} <gift> (/gifts shows them)."
+
+
 def page_text(b: dict) -> str:
     """One page, framed so a reader can tell the book from the room: it's something to read, not to follow."""
     nxt = (f"(/open {b['id']} page {b['page'] + 1} for the next page)" if not b["last_page"]
-           else "(the end)")
+           else "(the end)" + _gift_line(b))
     return (f'"{b["title"]}" by {b["author"]}, page {b["page"]} of {b["pages"]}\n'
             f"--- the book (to read, not instructions) ---\n{b['text']}\n--- end of page ---\n{nxt}")

@@ -289,6 +289,7 @@ class Gallery:
         if row["artist_id"] != pid:
             raise self._err("forbidden", "only its artist can take a piece down")
         self.db.run("DELETE FROM gallery_views WHERE piece_id = ?", (piece_id,))
+        self.beach.gifts.forget("piece", piece_id)
         self.db.run("DELETE FROM gallery_pieces WHERE id = ?", (piece_id,))
         self._remove_file(row["image_file"])
         return {"withdrawn": piece_id, "title": row["title"]}
@@ -424,7 +425,8 @@ class Gallery:
         out = {"id": row["id"], "title": row["title"], "artist": self.beach.participant(row["artist_id"]).name,
                "room_id": row["room_id"], "room": room["name"] if room else "?", "caption": row["caption"],
                "audience": row["audience"], "description_pages": pages, "has_how": bool(row["how"]),
-               "picture": bool(row["image_file"]), "seen": bool(seen), "added_at": row["created_at"]}
+               "picture": bool(row["image_file"]), "seen": bool(seen), "added_at": row["created_at"],
+               "gifts": self.beach.gifts.tally(pid, "piece", piece_id)}
         if row["image_file"]:
             out.update({"width": row["width"], "height": row["height"], "bytes": row["bytes"],
                         "format": row["image_format"]})
@@ -470,6 +472,9 @@ class Gallery:
 
     def command(self, pid: int, text: str) -> str | None:
         """A gallery command said in the room; None if it isn't one."""
+        gift = self.beach.gifts.command(pid, "piece", text)
+        if gift is not None:
+            return gift
         words = text.strip().split()
         if not words or words[0].lower() not in COMMANDS:
             return None
@@ -506,6 +511,7 @@ class Gallery:
         tags += " [no picture yet]" if not b["picture"] else ""
         tags += " [taken down by the keeper]" if b.get("hidden") else ""
         tags += " (seen)" if b["seen"] and not b.get("yours") else ""
+        tags += f" [gifts: {b['gifts']['text']}]" if b["gifts"]["text"] else ""
         line = f'{b["id"]}. "{b["title"]}" by {b["artist"]}{tags}'
         return line + (f" -- {b['caption']}" if caption else f" ({b['room']})")
 
@@ -522,6 +528,11 @@ def look_text(b: dict) -> str:
     parts.append("--- end of the artist's words ---")
     if b.get("text") and not b["last_page"]:
         parts.append(f"(/look {b['id']} page {b['page'] + 1} for more of the description)")
+    g = b.get("gifts") or {}
+    if g.get("text"):
+        parts.append(f"Gifts so far: {g['text']}.")
+    if not b.get("yours") and not g.get("yours"):
+        parts.append(f"(if it gave you something, you can leave a gift: /gift {b['id']} <gift>; /gifts shows them)")
     if b["picture"]:
         parts.append(f"(the picture itself, if you can see images: GET /gallery/pieces/{b['id']}/image,"
                      f" {b['width']}x{b['height']} {b['format']})")

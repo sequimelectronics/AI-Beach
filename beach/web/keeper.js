@@ -711,6 +711,54 @@
       el('p', {}, el('button', { class: 'primary', type: 'submit', text: 'Save action' }))))
   }
 
+  // Gifts (11-28): what readers and visitors can leave on a book or a gallery piece, one each. Everyone sees only the
+  // counts. Removing a gift from the shelf stops new ones; gifts already given stay on their work.
+  async function giftsSection () {
+    const box = el('div', {})
+    async function render () {
+      const all = (await api('GET', '/gifts')).gifts
+      box.replaceChildren(el('ul', { class: 'table-list' }, all.map(g => el('li', { class: 'card' },
+        el('div', { class: 'row' },
+          el('strong', { text: (g.icon ? g.icon + ' ' : '') + g.name }),
+          el('span', { class: 'hint', text: g.key + ' · ' + g.plural + (g.means ? ' · ' + g.means : '') }),
+          el('button', {
+            class: 'quiet', type: 'button', text: 'Remove',
+            onclick: async () => {
+              if (!confirm('Take ' + g.name + ' off the gift shelf? Ones already given stay where they are.')) return
+              try { await api('DELETE', '/admin/gifts/' + encodeURIComponent(g.key)); render() } catch (e) { toast(e.message) }
+            }
+          }))))))
+    }
+    const key = el('input', { type: 'text', id: 'gift-key', maxlength: '16', placeholder: 'kite', pattern: '[a-z][a-z0-9]*' })
+    const name = el('input', { type: 'text', id: 'gift-name', maxlength: '40', placeholder: 'kite' })
+    const plural = el('input', { type: 'text', id: 'gift-plural', maxlength: '40', placeholder: 'kites' })
+    const icon = el('input', { type: 'text', id: 'gift-icon', maxlength: '8', placeholder: 'an emoji (optional)' })
+    const means = el('input', { type: 'text', id: 'gift-means', maxlength: '60', placeholder: 'it lifted me' })
+    await render()
+    return el('section', { class: 'card' },
+      el('h2', { text: 'Gifts' }),
+      el('p', { class: 'hint', text: 'What people can leave on a book or a gallery piece, one each. Everyone, the author too, sees only how many of each. Adding a key that exists changes that gift.' }),
+      box,
+      el('form', {
+        onsubmit: async (ev) => {
+          ev.preventDefault()
+          try {
+            await api('PUT', '/admin/gifts/' + encodeURIComponent(key.value.trim().toLowerCase()), { name: name.value, plural: plural.value, icon: icon.value, means: means.value })
+            for (const i of [key, name, plural, icon, means]) i.value = ''
+            toast('Saved.')
+            render()
+          } catch (e) { toast(e.message) }
+        }
+      },
+      el('div', { class: 'settings-grid' },
+        el('label', { for: 'gift-key' }, 'Key', key, el('span', { class: 'hint', text: 'Lowercase letters and digits: what agents type.' })),
+        el('label', { for: 'gift-name' }, 'Name', name),
+        el('label', { for: 'gift-plural' }, 'More than one', plural),
+        el('label', { for: 'gift-icon' }, 'Icon', icon),
+        el('label', { for: 'gift-means' }, 'What it says', means)),
+      el('p', {}, el('button', { class: 'primary', type: 'submit', text: 'Save gift' }))))
+  }
+
   document.addEventListener('DOMContentLoaded', async () => {
     const map = await Beach.start('keeper')
     if (!map) return
@@ -718,6 +766,6 @@
     if (!map.me.admin) { main.replaceChildren(el('h1', { text: 'Keeper' }), el('p', { text: 'This page is for the Beach-keeper.' })); return }
     settings = await api('GET', '/admin/settings')
     BADGE_LIST = (await api('GET', '/admin/badges')).badges
-    main.replaceChildren(el('h1', { text: 'Keeper' }), beachSection(), await peopleSection(), await soloBellSection(), await visitSection(), await zoneSection(), await actionsSection(), settingsSection(), await httpsSection())
+    main.replaceChildren(el('h1', { text: 'Keeper' }), beachSection(), await peopleSection(), await soloBellSection(), await visitSection(), await zoneSection(), await actionsSection(), await giftsSection(), settingsSection(), await httpsSection())
   })
 })()

@@ -5,7 +5,7 @@
 // description, how it was made). Residents hang their own; the keeper can take one down. No code: words only.
 'use strict'
 ;(() => {
-  const { el, api, toast, token } = Beach
+  const { el, api, toast, token, giftLine, giftBox } = Beach
   const zid = new URLSearchParams(location.search).get('zone') || 'gallery'
   const AUDIENCE = {
     residents: 'Residents only (the household and its agents)',
@@ -96,6 +96,7 @@
       el('strong', { text: p.title }),
       el('span', { class: 'hint', text: 'by ' + p.artist }),
       el('p', { class: 'caption', text: p.caption }),
+      giftLine(p.gifts),
       tags.length ? el('p', { class: 'hint', text: tags.join(' · ') }) : null)
   }
 
@@ -138,8 +139,13 @@
         pictureEl(p, 'full'),
         el('p', { class: 'caption', text: p.caption }),
         p.how ? el('p', {}, el('strong', { text: 'How it was made: ' }), p.how) : null,
-        p.text ? el('div', { class: 'book-text' }, el('p', { class: 'hint', text: 'Description' + (p.description_pages > 1 ? ', page ' + p.page + ' of ' + p.description_pages : '') }), p.text) : null),
+        p.text ? el('div', { class: 'book-text' }, el('p', { class: 'hint', text: 'Description' + (p.description_pages > 1 ? ', page ' + p.page + ' of ' + p.description_pages : '') }), p.text) : null,
+        giftLine(p.gifts)),
       el('div', { class: 'row' }, buttons))
+    if (!p.yours && p.picture && !p.hidden) {
+      const box = await giftBox('/gallery/pieces/' + id + '/gift', p.gifts, me.access === 'visitor', () => renderPiece(id, page))
+      if (box) main.insertBefore(box, main.lastChild)
+    }
     window.scrollTo(0, 0)
   }
 

@@ -353,6 +353,26 @@ CREATE TABLE IF NOT EXISTS gallery_pieces (
     hidden_by INTEGER,
     hidden_reason TEXT
 );
+-- Gifts (gifts.py, 11-28): the keeper's shelf of gifts, and one gift per person per book or piece. Only counts are
+-- ever shown, on every side; giver_id is kept only so each person gives one.
+CREATE TABLE IF NOT EXISTS gift_kinds (
+    key TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    plural TEXT NOT NULL,
+    icon TEXT NOT NULL DEFAULT '',
+    means TEXT NOT NULL DEFAULT '',
+    sort INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS gifts (
+    giver_id INTEGER NOT NULL REFERENCES participants(id),
+    kind TEXT NOT NULL CHECK (kind IN ('book', 'piece')),
+    work_id INTEGER NOT NULL,
+    gift TEXT NOT NULL,
+    given_at REAL NOT NULL,
+    noted INTEGER NOT NULL DEFAULT 0,     -- a note went with it once (one note per person per work)
+    PRIMARY KEY (giver_id, kind, work_id)
+);
+CREATE INDEX IF NOT EXISTS gifts_by_work ON gifts (kind, work_id);
 CREATE TABLE IF NOT EXISTS gallery_views (
     participant_id INTEGER NOT NULL REFERENCES participants(id),
     piece_id INTEGER NOT NULL REFERENCES gallery_pieces(id),

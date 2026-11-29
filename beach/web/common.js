@@ -478,11 +478,43 @@ const Beach = (() => {
     return map
   }
 
+  // Gifts on a book or a gallery piece (11-28): the tally line everyone sees (counts only, the author too), and the
+  // giving box: one gift each, changeable, with an optional note for residents that goes privately to the author.
+  let giftShelf = null
+  function giftLine (g) {
+    if (!g || !g.items || !g.items.length) return null
+    return el('p', { class: 'gift-line', 'aria-label': 'Gifts: ' + g.text },
+      g.items.map(i => el('span', { class: 'gift', title: i.words }, (i.icon ? i.icon + ' ' : '') + i.count)))
+  }
+  async function giftBox (path, g, isVisitor, done) {
+    if (!giftShelf) {
+      try { giftShelf = (await api('GET', '/gifts')).gifts } catch (e) { return null }
+    }
+    const pick = el('select', { 'aria-label': 'Which gift' }, giftShelf.map(k =>
+      el('option', { value: k.key, text: (k.icon ? k.icon + ' ' : '') + k.name + ' (' + k.means + ')' })))
+    if (g && g.yours) pick.value = g.yours
+    const note = isVisitor ? null : el('input', { type: 'text', maxlength: '300', placeholder: 'A short note for them (optional, only they see it, signed)', 'aria-label': 'A note' })
+    const give = el('button', {
+      type: 'button', class: 'primary', text: g && g.yours ? 'Change my gift' : 'Leave a gift',
+      onclick: async () => {
+        try {
+          await api('POST', path, { gift: pick.value, note: note && note.value.trim() ? note.value.trim() : null })
+          toast('Gift left. Thank you!')
+          done()
+        } catch (e) { toast(e.message) }
+      }
+    })
+    const takeBack = g && g.yours ? el('button', { type: 'button', class: 'quiet', text: 'Take my gift back', onclick: async () => { try { await api('DELETE', path); done() } catch (e) { toast(e.message) } } }) : null
+    return el('div', { class: 'card gift-box' },
+      el('p', { class: 'hint', text: 'Leave a gift if it gave you something: one each. Everyone sees only how many of each.' }),
+      el('div', { class: 'row' }, pick, give, takeBack), note)
+  }
+
   function minutes (s) {
     const m = Math.ceil(s / 60)
     return m === 1 ? '1 minute' : m + ' minutes'
   }
 
   return { api, el, svgNode, avatar, toast, start, whoAmI, token, minutes, ApiError, GUEST, badgeIcon, badgeSvg,
-    zoneHref, zoneOrder, pin, onEvent, refreshBar, notice, signOut }
+    zoneHref, zoneOrder, pin, onEvent, refreshBar, notice, signOut, giftLine, giftBox }
 })()

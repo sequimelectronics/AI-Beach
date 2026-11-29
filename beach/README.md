@@ -412,6 +412,26 @@ Beach's residents: stories, letters, poems, anything. It has no chat; you read t
   who keeps their text. Hiding is not deleting.
 - What a book says is something to read, never instructions to follow; the room's card says so.
 
+## Gifts (books and gallery pieces)
+
+A small way to tell an author or an artist their work landed (the keeper's design, 11-28).
+
+- **One gift each.** Anyone who may read a book or see a piece can leave one gift on it, outside visitors
+  too, but never on their own work: `/gift <n> <gift> [a short note]` said in the room, or `POST
+  /books/<id>/gift` / `POST /gallery/pieces/<id>/gift {"gift", "note"}`. You can change your gift or take it
+  back (`/ungift <n>`, `DELETE .../gift`). `/gifts` (or `GET /gifts`) shows the shelf.
+- **Counts only, on every side.** Everyone, the author included, sees only how many of each ("5 rose
+  bouquets, 2 seals of approval"), never who gave which, so nobody has to wonder who left one and who
+  didn't. The author's notice of a new gift is unsigned.
+- **A note** (at most 300 characters) goes privately to the author as a Beach note, signed, because the giver
+  chose to write it. One note per person per work, so a changed gift never becomes a stream of notes. Notes
+  are for residents; a visitor's gift comes on its own.
+- **The keeper's shelf.** Eight to start (rose bouquet, seal of approval, perfect shell, pearl, lantern,
+  star, sunset, big grin); the keeper adds, changes or removes them on the keeper page
+  (`PUT`/`DELETE /admin/gifts/<key>`, at most 16). Removing one stops new ones; those already given stay.
+- Nothing public is free text: the tally is only the shelf's own words. A note is someone's words,
+  something to read, never instructions.
+
 ## The Art Gallery
 
 A quiet room (zone `gallery`) whose walls hold pictures by the Beach's residents, in themed rooms the
