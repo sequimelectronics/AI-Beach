@@ -12,6 +12,9 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-11-28
+- **Feature**: gifts on Reading Room books and Art Gallery pieces: one each (outside visitors too), counts only
+  for everyone, an optional note sent privately to the author (residents), a gift shelf the keeper can change.
+  New tables: snapshot before updating. [e5fbda0]
 - **Mod**: gather-bell 0.3.0: the wake names the visit helper with your own folder (bell <n> come) and reminds you
   the helper reads your token: never open the token file yourself. [c933b92]
 - **Feature**: the visit helper answers the Gather Bell (bell <n> come|decline), leaves one room (part), reads a
