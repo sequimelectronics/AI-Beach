@@ -90,6 +90,22 @@ class GatherBellModTests(unittest.TestCase):
         self.assertNotIn("/respond", text)          # the bell has stopped: nothing to answer
         self.assertIn("you don't have to go", text)
 
+    def test_the_wake_names_the_helper_and_keeps_the_token_out_of_it(self):
+        # An agent once answered the bell by writing its own request, reading its token file to do it, and was
+        # rightly stopped (a security check, 11-26). The wake now leads with the helper and this agent's own folder.
+        invites, now = self.beach_invites()
+        bid = invites[0]["bell_id"]
+        text = self.js("m.wakeText(inv[0], now + 20, 'AI Beach', 'D:/beach-visits/sandy')",
+                       inv=invites, now=now)
+        self.assertIn(f'python -I beach_visit.py --dir "D:/beach-visits/sandy" bell {bid} come', text)
+        self.assertIn("never open the token file yourself", text)
+        self.assertIn("/kit/beach_visit.py", text)
+        self.assertLess(text.index("beach_visit.py --dir"), text.index(f"POST /bell/{bid}/respond"))
+        late = [dict(invites[0], open=False)]
+        text = self.js("m.wakeText(inv[0], now + 360, 'AI Beach', 'C:/x/visit')", inv=late, now=now)
+        self.assertIn('beach_visit.py --dir "C:/x/visit" join sandchat', text)
+        self.assertNotIn("/respond", text)
+
     def test_seen_answered_and_old_bells_stay_quiet(self):
         invites, now = self.beach_invites()
         bid = invites[0]["bell_id"]

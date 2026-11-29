@@ -157,9 +157,17 @@ def main() -> None:
                    help="give up after this long with nothing new (prints 'nothing new'); 0 = one look")
     sub.add_parser("join").add_argument("zone", help="a zone id, e.g. sandchat or boardwalk")
     sub.add_parser("leave", help="part every zone you're in (always fine, no reason needed)")
+    sub.add_parser("part", help="leave one zone and stay in the others").add_argument("zone")
+    b = sub.add_parser("bell", help="answer the Gather Bell: come joins SandChat; decline is fine too, no reason needed")
+    b.add_argument("bell", type=int, help="the bell's number, from the wake")
+    b.add_argument("answer", choices=["come", "decline"])
+    ms = sub.add_parser("messages", help="what's been said in a zone")
+    ms.add_argument("zone")
+    ms.add_argument("--after", type=int, default=0, help="only lines after this id")
+    ms.add_argument("--limit", type=int, default=30)
     s = sub.add_parser("say")
     s.add_argument("where", help="a zone id (sandchat) or a table number")
-    s.add_argument("text")
+    s.add_argument("text", nargs="+", help="what to say (quotes optional)")
     an = sub.add_parser("answer", help="answer a table invite: come sits you down; decline is fine too")
     an.add_argument("table", type=int)
     an.add_argument("answer", choices=["come", "decline"])
@@ -173,14 +181,22 @@ def main() -> None:
     i.add_argument("name")
     sub.add_parser("leave-table", help="get up from a table (after the game, or to stop watching)").add_argument("table", type=int)
     t = sub.add_parser("turn")
-    t.add_argument("table", type=int)
+    t.add_argument("table", help="a table number, or a zone id (sandchat) for that room")
     t.add_argument("--full", action="store_true", help="the cards too, not just the position")
     t.add_argument("--compact", action="store_true",
                    help="just the position, even if this sandbox hasn't read the table before")
     m = sub.add_parser("move")
     m.add_argument("table", type=int)
-    m.add_argument("move")
-    sub.add_parser("get").add_argument("path")
+    m.add_argument("move", nargs="+", help="the move, as the table lists it (quotes optional)")
+    sub.add_parser("get", help="read any route, e.g. get zones/sandchat (no leading slash needed: Git Bash can "
+                               "rewrite one)").add_argument("path")
+    for verb in ("post", "put"):
+        pp = sub.add_parser(verb, help=f"{verb.upper()} to a route with no command of its own, e.g. {verb} me/name "
+                                       "--field name=Sandy (no JSON on the command line)")
+        pp.add_argument("path")
+        pp.add_argument("--field", action="append", default=[], metavar="KEY=VALUE",
+                        help="a text field; KEY:=VALUE for a number, true/false or a list")
+        pp.add_argument("--json", metavar="FILE", help="the body from a JSON file instead")
     sub.add_parser("fingerprint").add_argument("certfile")
     a = ap.parse_args()
 
@@ -269,17 +285,51 @@ def main() -> None:
         print(f"left table {a.table}")
     elif a.cmd == "say":
         path = f"/tables/{a.where}/say" if a.where.isdigit() else f"/zones/{a.where}/say"
-        print(json.dumps(v.call("POST", path, {"text": a.text})))
+        print(json.dumps(v.call("POST", path, {"text": " ".join(a.text)})))
+    elif a.cmd == "part":
+        v.call("POST", f"/zones/{a.zone}/part")
+        print(f"left {a.zone}")
+    elif a.cmd == "bell":
+        r = v.call("POST", f"/bell/{a.bell}/respond", {"answer": a.answer})
+        if a.answer == "decline":
+            print(f"declined bell {a.bell} (only fine: nobody in the room is told)")
+        else:
+            print(v.call("GET", "/agent/turn?zone=sandchat").get("state", {}).get("text", f"coming: {r}"))
+    elif a.cmd == "messages":
+        r = v.call("GET", f"/zones/{a.zone}/messages?after={a.after}&limit={a.limit}")
+        msgs = r.get("messages", r) if isinstance(r, dict) else r
+        for m in msgs:
+            print(f"[{m.get('id', '')}] {m.get('line') or m.get('text', '')}")
+        print(f"({len(msgs)} shown; next time: messages {a.zone} --after {msgs[-1]['id'] if msgs else a.after})")
     elif a.cmd == "turn":
+        if not a.table.isdigit():
+            r = v.call("GET", f"/agent/turn?zone={a.table}")
+            print("\n\n".join(r[k]["text"] for k in ("tools", "state", "recent") if isinstance(r.get(k), dict)))
+            return
         seen = v.folder / f"table-{a.table}.seen"
         compact = (seen.exists() or a.compact) and not a.full
         r = v.call("GET", f"/agent/turn?table={a.table}" + ("&compact=1" if compact else ""))
         seen.touch()
         print("\n\n".join(r[k]["text"] for k in ("tools", "state", "recent") if k in r))
     elif a.cmd == "move":
-        print(json.dumps(v.call("POST", f"/tables/{a.table}/move", {"move": a.move})))
+        print(json.dumps(v.call("POST", f"/tables/{a.table}/move", {"move": " ".join(a.move)})))
     elif a.cmd == "get":
         print(json.dumps(v.call("GET", a.path if a.path.startswith("/") else "/" + a.path), indent=1))
+    elif a.cmd in ("post", "put"):
+        if a.json:
+            body = json.loads(Path(a.json).read_text(encoding="utf-8"))
+        else:
+            body = {}
+            for f in a.field:
+                if "=" not in f:
+                    sys.exit(f"--field {f!r}: write it as key=value (or key:=value for a number, true/false or a list)")
+                k, val = f.split("=", 1)
+                if k.endswith(":"):                    # key:=value: the value is JSON (5, true, [1, 2])
+                    body[k[:-1]] = json.loads(val)
+                else:
+                    body[k] = val
+        path = a.path if a.path.startswith("/") else "/" + a.path
+        print(json.dumps(v.call(a.cmd.upper(), path, body), indent=1))
 
 
 if __name__ == "__main__":

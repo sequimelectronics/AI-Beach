@@ -265,7 +265,9 @@ class LlamaServerDescriber(OpenAIDescriber):
         args += [str(a) for a in (extra_args or [])]
         if any(str(a).startswith("--api-key") for a in args):
             raise DescriberError("leave --api-key out of extra_args: the projector sets a fresh key itself")
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("LLAMA_API_KEY", "LLAMA_ARG_API_KEY"))}
+        # Every inherited LLAMA_ARG_* is dropped too: llama-server reads them as settings the command line doesn't
+        # name (a security review, 11-26).
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("LLAMA_API_KEY", "LLAMA_ARG_"))}
         env["LLAMA_API_KEY"] = key
         self._log = open(log_path, "ab") if log_path else subprocess.DEVNULL
         flags = 0x08000000 if os.name == "nt" else 0                       # CREATE_NO_WINDOW

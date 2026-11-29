@@ -414,6 +414,14 @@ class LlamaServerKeyTests(unittest.TestCase):
         same = lambda xs: [x for x in xs if not os.path.isabs(x)]     # (only the test's temp-folder paths differ)
         self.assertEqual(same(a), same(b))
 
+    def test_inherited_llama_settings_are_not_passed_on(self):
+        from unittest import mock
+        with mock.patch.dict(describer.os.environ, {"LLAMA_ARG_HOST": "0.0.0.0", "LLAMA_API_KEY": "old"}):
+            srv, call = self._launch()
+        env = call.kwargs["env"]
+        self.assertNotIn("LLAMA_ARG_HOST", env)
+        self.assertEqual(env["LLAMA_API_KEY"], srv.api_key)
+
     def test_a_key_in_extra_args_is_refused(self):
         with self.assertRaises(DescriberError):
             self._launch(extra_args=["--api-key", "x"])

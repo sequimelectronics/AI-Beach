@@ -202,13 +202,26 @@ def _edge_words(g: dict, e: int, seat: int) -> str:
     return "leads to " + "; ".join(ends) if ends else "joins your own pieces"
 
 
+FILLER = {"and", "x", "of", "a", "an", "plus"}
+
+
 def _parse_cards(text: str) -> dict:
+    """"1 wheat 2 wool", "1 wheat, 2 wool", "1 wheat and 2 wool", and a kind with no number counts as one: "wheat,
+    wool" (the rules card should never be what you're fighting: the keeper, 11-26)."""
     counts = {k: 0 for k in RESOURCES}
-    for n, word in re.findall(r"(\d+)\s*([a-z]+)", text):
-        k = _res(word)
-        if not k:
-            raise IllegalMove(f'"{word}" isn\'t a resource (brick, wood, wool, wheat, ore)')
-        counts[k] += int(n)
+    pending = None
+    for tok in re.findall(r"\d+|[a-z]+", text.lower()):
+        if tok.isdigit():
+            pending = int(tok)
+            continue
+        k = _res(tok)
+        if k:
+            counts[k] += 1 if pending is None else pending
+            pending = None
+        elif tok in FILLER:
+            continue
+        elif pending is not None:
+            raise IllegalMove(f'"{tok}" isn\'t a resource (brick, wood, wool, wheat, ore)')
     return counts
 
 
@@ -531,7 +544,10 @@ class Hexplorers(TableGame):
                 raise IllegalMove("an offer names what you give and what you get")
             return {"type": "offerTrade", "give": give, "get": get}
         if text.startswith("discard") and any(a["type"] == "discard" for _, a in heads):
-            return {"type": "discard", "resources": _parse_cards(text[len("discard"):])}
+            cards = _parse_cards(text[len("discard"):])
+            if not sum(cards.values()):
+                raise IllegalMove("say which cards, like: discard 1 wheat 2 wool")
+            return {"type": "discard", "resources": cards}
         if text.startswith("steal "):
             who = text[6:].strip()
             for h, a in heads:
@@ -722,7 +738,9 @@ class Hexplorers(TableGame):
 
     def resign(self, state: dict, seat: int) -> tuple[dict, dict | None]:
         s = json.loads(json.dumps(state))
-        s["over"] = {"winner": None, "reason": f"seat {seat + 1} stopped the game"}
+        # It tells its own ending: with no winner, the table's result line would otherwise call it "a draw".
+        s["over"] = {"winner": None, "reason": f"seat {seat + 1} stopped the game",
+                     "text": f"{self._name_of(s['g'], seat)} stopped the game"}
         s["g"]["phase"] = "gameOver"
         return s, s["over"]
 

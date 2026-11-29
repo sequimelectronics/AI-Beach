@@ -112,6 +112,28 @@ class GuardTests(unittest.TestCase):
         # ...and the line works as typed in lowercase, which is how moves arrive.
         self.assertEqual(g._match(state, 0, "trade with pebble", lines), {"type": "acceptTrade", "partner": 1})
 
+    def test_card_kinds_without_numbers_count_as_one(self):
+        # "discard wheat, wool" read as nothing before (the rules card should never be what you're fighting, 11-26).
+        p = hx._parse_cards
+        self.assertEqual({k: n for k, n in p("wheat, wool").items() if n}, {"wheat": 1, "wool": 1})
+        self.assertEqual({k: n for k, n in p("2 wheat and wool").items() if n}, {"wheat": 2, "wool": 1})
+        self.assertEqual({k: n for k, n in p("1 wheat, 2 wool").items() if n}, {"wheat": 1, "wool": 2})
+        self.assertEqual({k: n for k, n in p("2 x ore").items() if n}, {"ore": 2})
+        with self.assertRaises(IllegalMove):
+            p("2 wheet")
+        state = self._table(phase="discard", pendingDiscards={"0": 2})
+        lines = [("discard 2 cards", {"type": "discard"})]
+        with self.assertRaises(IllegalMove) as e:
+            hx.Hexplorers()._match(state, 0, "discard", lines)
+        self.assertIn("discard 1 wheat 2 wool", str(e.exception))
+
+    def test_a_stopped_game_says_who_stopped_it_not_a_draw(self):
+        g = hx.Hexplorers()
+        s = {"g": self._table(), "humans": 2}            # (no engine needed: stopping only marks the game over)
+        _, over = g.resign(s, 0)
+        self.assertEqual(over["text"], "Sandy stopped the game")
+        self.assertIsNone(over["winner"])
+
     def test_the_costs_are_on_the_card_and_the_board(self):
         # The keeper, 11-25: the 2D board didn't show what a city costs; the card and the board share one line.
         self.assertIn(hx.COSTS, hx.Hexplorers().card(1))
