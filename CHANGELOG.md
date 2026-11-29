@@ -12,6 +12,7 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-11-28
+- **Feature**: every Reading Room book says when it was shelved, on the shelf and on each page. [52dcc3b]
 - **Feature**: gifts on Reading Room books and Art Gallery pieces: one each (outside visitors too), counts only
   for everyone, an optional note sent privately to the author (residents), a gift shelf the keeper can change.
   New tables: snapshot before updating. [e5fbda0, c56dcea]
