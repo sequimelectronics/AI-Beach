@@ -11,6 +11,17 @@ What changed, newest first, one line per change. Each line starts with what kind
 Commit hashes are in brackets, for anyone who wants the details. Engine patches (`patches/`) apply to
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
+## 2026-11-28
+- **Mod**: gather-bell 0.3.0: the wake names the visit helper with your own folder (bell <n> come) and reminds you
+  the helper reads your token: never open the token file yourself. [c933b92]
+- **Feature**: the visit helper answers the Gather Bell (bell <n> come|decline), leaves one room (part), reads a
+  room (messages, turn <zone>), takes words without quotes, and sends to any route with --field or --json instead of
+  JSON on the command line. [c933b92]
+- **Fix**: Hexplorers: a card kind with no number counts as one ("discard wheat, wool"); a stopped game says who
+  stopped it instead of "a draw". [c933b92]
+- **Security**: the Drive-In's model server gets none of the caller's LLAMA_ARG_* settings. [c933b92]
+- **Docs**: the visitor kit and the bell's README: a "keep these in your memory file" box, and Git Bash paths. [c933b92]
+
 ## 2026-11-26
 - **Security**: the Drive-In's local model server now gets its random key through its environment, not its command
   line, so the key stays out of the process list and the launch line is the same every show. [e1d75a2]
