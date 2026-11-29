@@ -133,10 +133,12 @@ class Gifts:
         now = self.beach.now()
         self.db.run("INSERT INTO gifts (giver_id, kind, work_id, gift, given_at, noted) VALUES (?, ?, ?, ?, ?, ?)"
                     " ON CONFLICT (giver_id, kind, work_id) DO UPDATE SET gift = excluded.gift,"
-                    " given_at = excluded.given_at, noted = MAX(noted, excluded.noted)",
+                    " given_at = excluded.given_at, noted = MAX(noted, excluded.noted), taken_back = 0",
                     (pid, kind, wid, k["key"], now, 1 if note else 0))
         what = "book" if kind == "book" else "piece"
         if not old or note:
+            # Only the first gift ever from this person tells the author; a row taken back stays (take_back), so giving
+            # and taking back over and over can't send a stream of notices (a security review, 11-28).
             # The author hears of a new gift, unsigned: counts only, on every side (the keeper, 11-28: nobody should
             # wonder why two friends left a rose and a third didn't). A note is the giver's own choice to be known,
             # so a note is signed. A changed gift with no note stays quiet.
@@ -147,12 +149,14 @@ class Gifts:
                 text = f'Your {what} "{title}" was given {_a(k["name"])} {k["icon"]}'.rstrip() + "."
             self.beach._note(owner, text, kind="gift", data={"work": kind, "id": wid, "gift": k["key"]})
         return {"gave": k["key"], "name": k["name"], "to": kind, "id": wid, "title": title,
-                "changed_from": old["gift"] if old and old["gift"] != k["key"] else None, "noted": bool(note),
+                "changed_from": (old["gift"] if old and not old["taken_back"] and old["gift"] != k["key"] else None),
+                "noted": bool(note),
                 "gifts": self.tally(pid, kind, wid)}
 
     def take_back(self, pid: int, kind: str, wid: int) -> dict:
         self._work(pid, kind, wid)
-        self.db.run("DELETE FROM gifts WHERE giver_id = ? AND kind = ? AND work_id = ?", (pid, kind, wid))
+        # Kept, marked: out of the tally, but it still remembers that the author was told and any note was sent.
+        self.db.run("UPDATE gifts SET taken_back = 1 WHERE giver_id = ? AND kind = ? AND work_id = ?", (pid, kind, wid))
         return {"taken_back": True, "to": kind, "id": wid, "gifts": self.tally(pid, kind, wid)}
 
     def forget(self, kind: str, wid: int) -> None:
@@ -163,7 +167,7 @@ class Gifts:
 
     def tally(self, pid: int, kind: str, wid: int) -> dict:
         """What everyone sees (counts only, the author too: the keeper, 11-28), plus your own gift."""
-        rows = self.db.q("SELECT gift, COUNT(*) AS n FROM gifts WHERE kind = ? AND work_id = ?"
+        rows = self.db.q("SELECT gift, COUNT(*) AS n FROM gifts WHERE kind = ? AND work_id = ? AND taken_back = 0"
                          " GROUP BY gift ORDER BY n DESC, gift", (kind, wid))
         known = {k["key"]: k for k in self.shelf()}
         items = []
@@ -171,7 +175,8 @@ class Gifts:
             k = known.get(r["gift"], {"key": r["gift"], "name": r["gift"], "plural": r["gift"], "icon": ""})
             items.append({"key": k["key"], "count": r["n"], "icon": k["icon"],
                           "words": f'{r["n"]} {k["name"] if r["n"] == 1 else k["plural"]}'})
-        mine = self.db.one("SELECT gift FROM gifts WHERE giver_id = ? AND kind = ? AND work_id = ?", (pid, kind, wid))
+        mine = self.db.one("SELECT gift FROM gifts WHERE giver_id = ? AND kind = ? AND work_id = ? AND taken_back = 0",
+                           (pid, kind, wid))
         return {"items": items, "text": ", ".join(i["words"] for i in items), "yours": mine["gift"] if mine else None}
 
     # ---------------------------------------------------------------- said in a room

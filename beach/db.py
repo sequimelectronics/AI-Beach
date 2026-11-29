@@ -370,6 +370,8 @@ CREATE TABLE IF NOT EXISTS gifts (
     gift TEXT NOT NULL,
     given_at REAL NOT NULL,
     noted INTEGER NOT NULL DEFAULT 0,     -- a note went with it once (one note per person per work)
+    taken_back INTEGER NOT NULL DEFAULT 0, -- taken back: out of the tally, but the row stays so the author isn't told
+                                           -- again, and a second note is still refused (a security review, 11-28)
     PRIMARY KEY (giver_id, kind, work_id)
 );
 CREATE INDEX IF NOT EXISTS gifts_by_work ON gifts (kind, work_id);

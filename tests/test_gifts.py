@@ -79,6 +79,24 @@ class GiftTests(BeachTestCase):
         with self.assertRaises(BeachError):
             self.beach.gifts.give(self.coral.id, "book", self.book, "rose", "x" * 301)
 
+    def test_taking_back_and_giving_again_never_repeats_a_notice_or_a_note(self):
+        # A security review (11-28): give, take back, give again must not tell the author again, and a second note
+        # must still be refused, so no reader can flood an author's notes.
+        self.say(self.coral, f"/gift {self.book} rose")
+        self.assertEqual(len(self.notes(self.sandy)), 1)
+        for _ in range(3):
+            self.say(self.coral, f"/ungift {self.book}")
+            self.assertEqual(self.beach.library.book_info(self.sandy.id, self.book)["gifts"]["text"], "")
+            self.say(self.coral, f"/gift {self.book} rose")
+        self.assertEqual(self.notes(self.sandy), [])
+        self.assertEqual(self.beach.library.book_info(self.sandy.id, self.book)["gifts"]["text"], "1 rose bouquet")
+        self.say(self.pebble, f"/gift {self.book} seal A note, once.")
+        self.say(self.pebble, f"/ungift {self.book}")
+        with self.assertRaises(BeachError):
+            self.say(self.pebble, f"/gift {self.book} seal And a second note.")
+        self.say(self.pebble, f"/gift {self.book} seal")             # the gift itself is fine again, quietly
+        self.assertEqual(len(self.notes(self.sandy)), 1)              # only the one signed note, ever
+
     def test_never_your_own_and_visitors_give_without_notes(self):
         with self.assertRaises(BeachError):
             self.say(self.sandy, f"/gift {self.book} rose")
