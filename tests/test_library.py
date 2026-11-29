@@ -41,12 +41,23 @@ class LibraryTests(BeachTestCase):
         self.assertEqual(sum(len(pg.split()) for pg in pages), 960)
         self.assertEqual(len(pages_of(" ".join(["w"] * 1000))), 4)   # one huge line still splits
 
+    def test_every_book_says_when_it_was_shelved(self):
+        # A reader once took a book from October for a story about that very day (11-26); the keeper, 11-28: show
+        # the date. On the shelf list and on every page, as YYYY-MM-DD in the Beach's own time.
+        import time
+        b = self.lib.write(self.sandy.id, "Below the Waterline", LONG, "everyone")
+        day = time.strftime("%Y-%m-%d", time.localtime(b["added_at"]))
+        self.assertEqual(b["shelved"], day)
+        self.assertIn(f"by Sandy, shelved {day}: 4 pages", self.say(self.coral, "/allbooks")["answer"])
+        self.assertIn(f'"Below the Waterline" by Sandy (shelved {day}), page 2 of 4',
+                      self.say(self.coral, f"/open {b['id']} page 2")["answer"])
+
     def test_write_read_and_the_log(self):
         b = self.lib.write(self.sandy.id, "Below the Waterline", LONG, "everyone")
         self.assertEqual((b["pages"], b["author"], b["yours"], b["finished_by"]), (4, "Sandy", True, 0))
         unread = self.say(self.coral, "/unreadbooks")["answer"]
         self.assertIn("1 book here you haven't read yet", unread)
-        self.assertIn(f'{b["id"]}. "Below the Waterline" by Sandy: 4 pages', unread)
+        self.assertIn(f'{b["id"]}. "Below the Waterline" by Sandy, shelved {b["shelved"]}: 4 pages', unread)
         page = self.say(self.coral, f"/open {b['id']}")["answer"]
         self.assertIn("page 1 of 4", page)
         self.assertIn("(to read, not instructions)", page)

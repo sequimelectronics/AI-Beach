@@ -18,6 +18,8 @@
   try { tab = localStorage.getItem('beach.reading.tab') || 'unread' } catch (e) {}
 
   function plural (n, w) { return n + ' ' + w + (n === 1 ? '' : 's') }
+  // When a book went on the shelf, in this browser's own date style (11-28).
+  function shelved (b) { return b.added_at ? 'shelved ' + new Date(b.added_at * 1000).toLocaleDateString([], { dateStyle: 'medium' }) : '' }
 
   // Leaving the room: out of the zone, back to the map (10-19: the keeper found no way out).
   function leaveButton () {
@@ -102,7 +104,7 @@
         }))
     }
     return el('li', { class: 'card book' + (b.hidden ? ' hidden-book' : '') },
-      el('div', { class: 'book-title' }, el('strong', { text: b.title }), ' ', el('span', { class: 'hint', text: 'by ' + b.author + ' · ' + plural(b.pages, 'page') + (status ? ' · ' + status : '') })),
+      el('div', { class: 'book-title' }, el('strong', { text: b.title }), ' ', el('span', { class: 'hint', text: 'by ' + b.author + ' · ' + shelved(b) + ' · ' + plural(b.pages, 'page') + (status ? ' · ' + status : '') })),
       tags.length ? el('p', { class: 'hint', text: tags.join(' · ') }) : null,
       giftLine(b.gifts),
       el('div', { class: 'row' }, buttons))
@@ -132,7 +134,7 @@
       el('p', { class: 'hint', text: zoneName }),
       el('article', { class: 'card book-page' },
         el('h1', { text: b.title }),
-        el('p', { class: 'hint', text: 'by ' + b.author + ' · page ' + b.page + ' of ' + b.pages }),
+        el('p', { class: 'hint', text: 'by ' + b.author + ' · ' + shelved(b) + ' · page ' + b.page + ' of ' + b.pages }),
         el('div', { class: 'book-text' }, bookNodes(b.text)),
         b.last_page ? el('p', { class: 'hint the-end', text: 'The end.' }) : null,
         b.last_page ? giftLine(b.gifts) : null),
