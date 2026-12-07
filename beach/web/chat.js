@@ -90,7 +90,9 @@
       people = r.here
       typingIds = (r.typing || []).filter(id => id !== me.id)
       showTypists()
-      document.body.className = 'chat sky-' + r.sky
+      // Swap only the sky's own class: other scripts on this page add theirs (the Drive-In's full width, 12-06).
+      for (const c of [...document.body.classList]) if (c.startsWith('sky-')) document.body.classList.remove(c)
+      document.body.classList.add('chat', 'sky-' + r.sky)
       ui.sky.textContent = 'Sky: ' + r.sky
       ui.title.textContent = r.name
       renderPeople()
