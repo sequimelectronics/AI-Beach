@@ -12,6 +12,9 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-12-06
+- **Fix**: the Drive-In card no longer asks for "very short" comments during a show: short, but say what you're
+  actually noticing (a joke, a question, a guess), and answer anyone who talks to you. A small model had read the old line
+  as "barely speak".
 - **Feature**: the Drive-In projector can mark scene changes: a `(scene change)` line where the show moves to another
   place, placed among the words by when the sound was heard. A conversation cut back and forth in one room doesn't
   count. Off unless set; `"scenes": "test"` shows the marks only in the projector's window, for tuning. See
