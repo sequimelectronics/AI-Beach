@@ -1081,12 +1081,42 @@ def make_pictures(cfg: dict):
         return None
 
 
-def start_picture_loop(cfg: dict, token: str, describer_, grab, send, heard=None):
+SCENE_MARK = "(scene change)"
+
+
+def take_cuts(cuts, upto: float) -> bool:
+    """Take every scene cut at or before `upto` (a time on the monotonic clock) off the queue; True if there was one
+    (several close together make one mark)."""
+    found = False
+    while cuts and cuts[0] <= upto:
+        cuts.popleft()
+        found = True
+    return found
+
+
+def start_picture_loop(cfg: dict, token: str, describer_, grab, send, heard=None, cuts=None):
     if describer_ is None:
         return None
     _, _, seeing = _picture_modules()
     heard_lines = heard if heard is not None else []
     story = bool(cfg["vision"].get("story_so_far", True))     # off: each picture described on its own, as at first
+    # Scene marks (12-06): "scenes" in the vision settings. "test": the projector only says in this window where it
+    # WOULD mark a scene and how alike the colors were, to tune it on shows the keeper knows; "on": the marks go on the
+    # screen too, placed among the show's words at the moment of the cut (see _on_air); anything else: off.
+    mode = str(cfg["vision"].get("scenes", "")).lower()
+    watch, started = None, time.monotonic()
+    if mode in ("test", "on"):
+        watch = seeing.SceneWatch(match=float(cfg["vision"].get("scene_match", seeing.SCENE_MATCH)))
+
+    def on_scene(at: float, best: float, new: bool) -> None:
+        when = int(at - started)
+        if new:
+            print(f"  ({'scene change' if mode == 'on' else 'test: would mark a scene change'} at "
+                  f"{when // 60}:{when % 60:02d}; colors {best:.2f} like the last minute's shots)")
+            if mode == "on" and cuts is not None:
+                cuts.append(at)
+        elif mode == "test":
+            print(f"  (test: a cut at {when // 60}:{when % 60:02d}, same scene; colors {best:.2f})")
 
     def wants() -> bool:
         st, r = beach_call(cfg, "GET", "/drivein/projector/wants", None, token)
@@ -1098,8 +1128,12 @@ def start_picture_loop(cfg: dict, token: str, describer_, grab, send, heard=None
                               pace=int(cfg["vision"].get("pace", seeing.DEFAULT_PACE)),
                               heard=lambda: list(heard_lines), story=story,
                               genre=cfg["vision"].get("_genre", cfg["vision"].get("genre", "")),
-                              notes=cfg["vision"].get("_notes", cfg["vision"].get("notes", "")))
+                              notes=cfg["vision"].get("_notes", cfg["vision"].get("notes", "")),
+                              scenes=watch, on_scene=on_scene)
     loop.set_pace(loop.pace)                     # says the pace in the window
+    if watch is not None:
+        print("    (Scene marks: " + ("ON, marked on the screen." if mode == "on" else
+                                      "TEST, shown only in this window.") + ")")
     print("    (Pictures: press + or - in this window to see more or fewer details, and N to give new show notes"
           " between acts.)")
     loop.start()
@@ -1317,7 +1351,19 @@ def _on_air(cfg: dict, token: str, deny: set[str], choice: dict, cap: "ProcessCa
             heard.extend((time.monotonic(), ln) for ln in lines if not ln.startswith("(seen) "))
         return True
 
-    loop = start_picture_loop(cfg, token, pics, grab, send, heard) if grab else None
+    # Scene marks (12-06): the picture loop notes the moment of each new scene in `cuts`; the mark goes on the screen
+    # among the words by when the SOUND was heard, not when the words come back from the speech helper (seconds later),
+    # so the old scene's last line comes before it and the new scene's first after. An unfinished line is never joined
+    # across a mark.
+    cuts: collections.deque = collections.deque()
+
+    def scene_mark(held_line):
+        """The held line (the old scene's) goes first, then the mark. Returns (still on air, the new held line)."""
+        if held_line and not send([held_line]):
+            return False, None
+        return send([SCENE_MARK]), None
+
+    loop = start_picture_loop(cfg, token, pics, grab, send, heard, cuts) if grab else None
     sound_q = start_sound_worker(ears, send) if ears is not None else None
     try:
         while True:
@@ -1334,9 +1380,13 @@ def _on_air(cfg: dict, token: str, deny: set[str], choice: dict, cap: "ProcessCa
                           "capture stopped.")
                     break
             buf += cap.take()
+            buf_end = time.monotonic()                   # when the newest sound in buf was heard
             cut = cut_point(buf)
             if cut:
+                piece_start = buf_end - len(buf) / (2 * RATE)
+                piece_mid, piece_end = piece_start + cut / (4 * RATE), piece_start + cut / (2 * RATE)
                 piece, buf = buf[:cut], buf[cut:]
+                spoke = False
                 if rms(piece) >= QUIET_RMS / 3:
                     if sound_q is not None:
                         sound_q.put(piece)               # sounds are heard beside the words, never holding them up
@@ -1348,7 +1398,12 @@ def _on_air(cfg: dict, token: str, deny: set[str], choice: dict, cap: "ProcessCa
                             print("Its last words:\n  " + "\n  ".join(list(HELPER.last_words)[-5:]))
                         break
                     if lines:
-                        last_speech = time.monotonic()
+                        last_speech, spoke = time.monotonic(), True
+                        if take_cuts(cuts, piece_mid):      # the scene changed before most of these words
+                            on_air, held = scene_mark(held)
+                            if not on_air:
+                                beach_ended = True
+                                break
                         if ears is not None and ears.new_voice(piece):
                             if held:                     # the unfinished line was someone else's: it goes alone
                                 if not send([held]):
@@ -1361,6 +1416,11 @@ def _on_air(cfg: dict, token: str, deny: set[str], choice: dict, cap: "ProcessCa
                         if not send(out):
                             held, beach_ended = None, True
                             break
+                if not spoke and take_cuts(cuts, piece_end):  # no words this piece: the mark goes when it's heard
+                    on_air, held = scene_mark(held)
+                    if not on_air:
+                        beach_ended = True
+                        break
             if held and time.monotonic() - held_at > HOLD_S:    # the sentence never went on: show what there is
                 out, held = [held], None
                 if not send(out):

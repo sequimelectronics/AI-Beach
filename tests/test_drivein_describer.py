@@ -427,5 +427,106 @@ class LlamaServerKeyTests(unittest.TestCase):
             self._launch(extra_args=["--api-key", "x"])
 
 
+class SceneMarkTests(unittest.TestCase):
+    """Scene marks (12-06): a hard cut that holds, to a shot whose colors match none of the last minute's shots. The
+    keeper's worry: a conversation cut back and forth between two people in one room must not count."""
+
+    def setUp(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow not installed")
+        import frames
+        import seeing
+        self.Image, self.frames, self.seeing = Image, frames, seeing
+
+    def shot(self, left, right, flip=False):
+        """Two color blocks side by side; flip swaps their sides (another camera angle, the same colors)."""
+        img = self.Image.new("RGB", (640, 360), left)
+        img.paste(right, (320, 0, 640, 360) if not flip else (0, 0, 320, 360))
+        if flip:
+            img.paste(left, (320, 0, 640, 360))
+        return img
+
+    def run_shots(self, watch, plan, start=0):
+        """plan: [(image, seconds)]: one look a second. Returns the (time, match, new) results."""
+        out, now = [], start
+        for img, secs in plan:
+            for _ in range(secs):
+                r = watch.see(img, now)
+                if r:
+                    out.append(r)
+                now += 1
+        return out
+
+    def test_color_mix_and_match(self):
+        f = self.frames
+        a = f.colors(self.shot((30, 40, 150), (200, 150, 90)))
+        self.assertAlmostEqual(sum(a), 1.0, places=6)
+        self.assertAlmostEqual(f.color_match(a, f.colors(self.shot((30, 40, 150), (200, 150, 90), flip=True))), 1.0)
+        self.assertLess(f.color_match(a, f.colors(self.shot((40, 200, 60), (240, 240, 240)))), 0.2)
+
+    def test_back_and_forth_in_one_room_is_not_a_new_scene(self):
+        room_a = self.shot((30, 40, 150), (200, 150, 90))
+        room_a2 = self.shot((30, 40, 150), (200, 150, 90), flip=True)       # the other person, same room
+        out = self.run_shots(self.seeing.SceneWatch(), [(room_a, 5), (room_a2, 5), (room_a, 5), (room_a2, 5)])
+        self.assertEqual(len(out), 3)                                        # three real cuts...
+        self.assertTrue(all(not new for _, _, new in out))                   # ...none of them a new scene
+        self.assertTrue(all(best >= 0.9 for _, best, _ in out))
+
+    def test_a_new_place_is_marked_once_at_the_cut(self):
+        room_a = self.shot((30, 40, 150), (200, 150, 90))
+        room_b = self.shot((40, 200, 60), (240, 240, 240))
+        out = self.run_shots(self.seeing.SceneWatch(), [(room_a, 8), (room_b, 6)])
+        self.assertEqual(len(out), 1)
+        at, best, new = out[0]
+        self.assertTrue(new)
+        self.assertEqual(at, 8)                                              # the time the new picture first showed
+        self.assertLess(best, 0.5)
+
+    def test_a_flash_that_does_not_hold_is_not_a_cut(self):
+        room_a = self.shot((30, 40, 150), (200, 150, 90))
+        flash = self.shot((250, 250, 250), (250, 250, 210))
+        out = self.run_shots(self.seeing.SceneWatch(), [(room_a, 5), (flash, 1), (room_a, 5)])
+        self.assertFalse(any(new for _, _, new in out))                     # back to the same shot: no new scene
+
+    def test_a_montage_gets_one_mark_and_an_old_place_is_new_again_after_a_minute(self):
+        places = [self.shot((30, 40, 150), (200, 150, 90)), self.shot((40, 200, 60), (240, 240, 240)),
+                  self.shot((200, 30, 30), (20, 20, 20)), self.shot((240, 200, 30), (90, 40, 140))]
+        out = self.run_shots(self.seeing.SceneWatch(), [(places[0], 5), (places[1], 3), (places[2], 3),
+                                                         (places[3], 3)])
+        self.assertEqual([new for _, _, new in out], [True, False, False])  # three new places in 9 s: one mark
+        out = self.run_shots(self.seeing.SceneWatch(),
+                             [(places[0], 30), (places[1], 70), (places[0], 5)])
+        self.assertEqual([new for _, _, new in out], [True, True])          # back to the first place 70 s later
+
+    def test_the_picture_loop_looks_for_scenes_every_check_whatever_the_pace(self):
+        room_a = self.shot((30, 40, 150), (200, 150, 90))
+        room_b = self.shot((40, 200, 60), (240, 240, 240))
+        picture, now, seen, grabs = [room_a], [0.0], [], [0]
+
+        class Quiet:
+            def describe(self, jpeg, detail, context="", previous=None, about=""):
+                return "A man waves."
+
+        def grab():
+            grabs[0] += 1
+            return picture[0]
+
+        loop = self.seeing.PictureLoop(grab=grab, describer=Quiet(), send=lambda lines: True, clock=lambda: now[0],
+                                       say=lambda m: None, pace=1, scenes=self.seeing.SceneWatch(),
+                                       on_scene=lambda at, best, new: seen.append((at, new)))
+        for t in range(12):
+            now[0] = t
+            if t == 6:
+                picture[0] = room_b
+            loop.step()
+        self.assertEqual(grabs[0], 12)                  # pace 1 allows few lines, but the scenes were looked at each time
+        self.assertEqual(seen, [(6, True)])
+        off = self.seeing.PictureLoop(grab=grab, describer=Quiet(), send=lambda lines: True, clock=lambda: now[0],
+                                      say=lambda m: None, pace=1)
+        self.assertIsNone(off.scenes)                   # off unless the projectionist turns it on
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -69,6 +69,17 @@ It's optional. Without a `"vision"` section in `projector.json`, the Drive-In wo
 - **The show's words since the last look.** What was said since the model last looked goes along as context, each
   line once, never twice (so the words match the moment it's seeing). `"story_so_far": false` turns off both the
   words and the second picture.
+- **Scene marks** (optional, `"scenes"`). A `(scene change)` line where the show moves to another place, so a
+  watcher doesn't read the last line of one scene and the first of the next as one conversation. No model is
+  asked: about once a second the projector looks for a hard cut that then holds steady, and compares the new shot's
+  colors with every shot of the last minute. Two people talking in one room, cut back and forth, share their
+  colors, so those cuts don't count; a place the show hasn't shown for a minute does. The mark goes among the words
+  by when the sound was heard, not when the speech helper answered, so the old scene's last line comes first, and an
+  unfinished sentence is never joined across it. At most one mark in 20 seconds (a montage gets one). Start with
+  `"scenes": "test"`: the projector's window says where it *would* mark a scene, and how alike the colors were
+  (`colors 0.31 like the last minute's shots`), and nothing goes on the screen. Watch a show you know; if it marks
+  cuts that stay in one place, lower `"scene_match"` a little (0.4); if it misses real scene changes, raise it
+  (0.6). Then `"scenes": "on"`.
 - **The describer** is the swap point: pictures in, one plain line out. It lives in
   [`describer.py`](describer.py), and the rest of the projector doesn't care which model is behind it.
 - **The name net.** Every description, from any model, goes through `scrub()`, which replaces what looks like a
@@ -298,6 +309,8 @@ All under `"vision"` in `projector.json`.
 | `pace` | all | `3` | 1 (calm) to 5 (max); see the table above. **+**/**−** in the window during a show |
 | `story_so_far` | all | `true` | Two pictures per look, plus the words said since the last look |
 | `genre`, `notes` | all | (none) | Starting answers to the two show-start questions (notes: 25 words, what's on stage) |
+| `scenes` | all | off | `"test"`: say in the window where a scene would be marked; `"on"`: `(scene change)` lines on the screen |
+| `scene_match` | all | `0.5` | Colors alike at or above this (0 to 1) keep a cut in the same scene |
 
 Listening, under `"hearing"` (see [Listening](#listening)):
 

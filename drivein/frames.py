@@ -46,6 +46,22 @@ def changed(prev: bytes | None, now: bytes, threshold: float = CHANGE) -> bool:
     return sum(abs(a - b) for a, b in zip(prev, now)) / len(now) > threshold
 
 
+def colors(img) -> list[float]:
+    """The picture's color mix: a 4 x 4 x 4 RGB histogram of a small copy, summing to 1. Two camera angles in the same
+    room share their colors even when their framing differs; another place mostly doesn't (the scene marks, 12-06)."""
+    small = img.convert("RGB").resize((48, 27))
+    counts = [0] * 64
+    for r, g, b in small.getdata():
+        counts[(r >> 6) * 16 + (g >> 6) * 4 + (b >> 6)] += 1
+    total = float(sum(counts)) or 1.0
+    return [c / total for c in counts]
+
+
+def color_match(a: list[float], b: list[float]) -> float:
+    """How alike two color mixes are: 1.0 the same, 0.0 nothing in common (histogram intersection)."""
+    return sum(min(x, y) for x, y in zip(a, b))
+
+
 def looks_blank(img, floor: float = 6.0) -> bool:
     """A black or nearly uniform picture (a paused-at-black video, a minimized window): nothing to describe."""
     t = thumb(img)

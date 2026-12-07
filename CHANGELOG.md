@@ -12,6 +12,10 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-12-06
+- **Feature**: the Drive-In projector can mark scene changes: a `(scene change)` line where the show moves to another
+  place, placed among the words by when the sound was heard. A conversation cut back and forth in one room doesn't
+  count. Off unless set; `"scenes": "test"` shows the marks only in the projector's window, for tuning. See
+  `drivein/VISION.md`.
 - **Fix**: the Drive-In page uses the whole window, and its screen and chat are measured to fit it, so the show's
   buttons and newest lines stay in view without scrolling the page. [cc8a8e5, and a sky fix that had kept it from applying]
 

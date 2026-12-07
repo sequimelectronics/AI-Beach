@@ -71,10 +71,70 @@ def clip_notes(text: str) -> str:
     return " ".join(str(text or "").split()[:NOTES_WORDS])
 
 
+# Scene marks (12-06; asked for by two watchers after an episode where two lines from different scenes ran together and a
+# small model took an insult in one scene as a joke about a character in the next). The keeper's worry: a conversation
+# cut back and forth between two people in one room must NOT count. So a mark needs a hard cut that then holds steady,
+# AND a new shot whose colors match none of the shots of the last minute (two angles of one room share their colors).
+SCENE_CUT = 35.0           # mean thumbnail difference (0-255) that counts as a hard cut (CHANGE is 12: any movement)
+SCENE_MATCH = 0.5          # color match (0-1) with any recent shot at or above which a cut stays in the same scene
+SCENE_MEMORY_S = 60        # how far back a shot counts as recent
+SCENE_GAP_S = 20           # at most one mark in this long (a quick montage of places gets one, not ten)
+
+
+def _difference(a: bytes, b: bytes) -> float:
+    return sum(abs(x - y) for x, y in zip(a, b)) / max(1, len(a))
+
+
+class SceneWatch:
+    """Looks at the show about once a second (a thumbnail and a color mix: no model) and says when a new scene starts.
+    see() returns (time of the cut, best color match with a recent shot, is a new scene) once a cut has held steady
+    for a look, else None. Blank pictures (fades to black, a paused black screen) are skipped by the caller."""
+
+    def __init__(self, match: float = SCENE_MATCH, cut: float = SCENE_CUT, memory_s: float = SCENE_MEMORY_S,
+                 gap_s: float = SCENE_GAP_S):
+        self.match, self.cut, self.memory_s, self.gap_s = float(match), float(cut), float(memory_s), float(gap_s)
+        self.last_thumb: bytes | None = None
+        self.pending = None                  # (time, thumb, colors) of a cut waiting to hold steady
+        self.shots: list[list] = []          # [last seen, colors] of each recent shot, newest last
+        self.last_mark = -1e9
+
+    def see(self, img, now: float):
+        th, mix = _frames.thumb(img), _frames.colors(img)
+        out = None
+        if self.last_thumb is None:
+            self.shots = [[now, mix]]
+        elif self.pending is not None:
+            at, p_thumb, p_mix = self.pending
+            if _difference(p_thumb, th) <= _frames.CHANGE:            # the new shot held: a real cut
+                self.pending = None
+                recent = [s[1] for s in self.shots if now - s[0] <= self.memory_s]
+                best = max((_frames.color_match(p_mix, m) for m in recent), default=0.0)
+                new = best < self.match and at - self.last_mark >= self.gap_s
+                if new:
+                    self.last_mark = at
+                out = (at, best, new)
+                self.shots.append([now, mix])
+            elif _difference(self.last_thumb, th) > self.cut:          # another jump at once: start again from here
+                self.pending = (now, th, mix)
+            else:                                                     # it never settled (a fade, fast movement)
+                self.pending = None
+        elif _difference(self.last_thumb, th) > self.cut:
+            self.pending = (now, th, mix)
+        elif self.shots:
+            self.shots[-1] = [now, mix]                               # the same shot goes on (light changes slowly)
+        self.shots = [s for s in self.shots if now - s[0] <= self.memory_s] or self.shots[-1:]
+        self.last_thumb = th
+        return out
+
+
 class PictureLoop(threading.Thread):
     def __init__(self, grab, describer, send, wants=None, allowed_words=(), pace=DEFAULT_PACE, poll=POLL_S,
-                 say=print, clock=time.monotonic, sleep=None, heard=None, story=True, genre="", notes=""):
+                 say=print, clock=time.monotonic, sleep=None, heard=None, story=True, genre="", notes="",
+                 scenes=None, on_scene=None):
         super().__init__(name="drivein-pictures", daemon=True)
+        # Scene marks: a SceneWatch (or None, the default: off) and what to do with each cut it reports.
+        self.scenes = scenes
+        self.on_scene = on_scene or (lambda at, best, new: None)
         self.grab, self.describer, self.send, self.wants = grab, describer, send, wants or (lambda: False)
         self.heard = heard or (lambda: [])
         self.story = story                   # False: no spoken words and no previous picture (each look on its own)
@@ -132,6 +192,13 @@ class PictureLoop(threading.Thread):
         """One check. Returns the line posted (for tests and the console), or None."""
         now = self.clock()
         gap, cap, still = PACES[self.pace]
+        img = None
+        if self.scenes is not None:          # scene marks look every check, whatever the pace (no model involved)
+            img = self.grab()
+            if img is not None and not _frames.looks_blank(img):
+                cut = self.scenes.see(img, now)
+                if cut is not None:
+                    self.on_scene(*cut)
         try:
             asked = bool(self.wants())
         except Exception:                                         # the Beach being slow never stops the pictures
@@ -139,7 +206,8 @@ class PictureLoop(threading.Thread):
         self.recent = [t for t in self.recent if now - t < 60]
         if not asked and (now - self.last_line < gap or len(self.recent) >= cap):
             return None
-        img = self.grab()
+        if self.scenes is None:
+            img = self.grab()
         if img is None or _frames.looks_blank(img):
             return None
         t = _frames.thumb(img)

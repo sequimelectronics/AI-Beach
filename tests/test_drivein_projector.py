@@ -432,5 +432,123 @@ class WhisperServiceTests(unittest.TestCase):
             self.assertIn(needed, src, needed)
 
 
+class SceneMarkPlacementTests(unittest.TestCase):
+    """Scene marks among the words (12-06): the speech helper answers seconds after the words were spoken, but the
+    picture's cut is seen at once, so a mark must go where the cut happened in the SOUND: after the old scene's last
+    line, before the new scene's first, and never inside a sentence joined across the cut."""
+
+    def setUp(self):
+        try:
+            import numpy  # noqa: F401
+        except ImportError:
+            self.skipTest("numpy not installed")
+        import collections
+        import projector
+        self.p, self.collections = projector, collections
+
+    def test_take_cuts(self):
+        cuts = self.collections.deque([1.0, 2.0, 5.0])
+        self.assertTrue(self.p.take_cuts(cuts, 2.5))
+        self.assertEqual(list(cuts), [5.0])
+        self.assertFalse(self.p.take_cuts(cuts, 4.0))
+
+    def show(self, speech, cut_at, words, helper_s=3.0, end_s=40.0):
+        """A pretend show: speech = [(start, end)] seconds of loud sound; a scene cut seen at cut_at; words = the
+        speech helper's answer for each spoken piece in turn, taking helper_s seconds. Returns the screen's lines."""
+        import numpy as np
+        p = self
+        clock = [0.0]
+        posted: list[str] = []
+        answers = list(words)
+
+        class FakeTime:
+            @staticmethod
+            def monotonic():
+                return clock[0]
+
+            @staticmethod
+            def sleep(s):
+                clock[0] += s
+
+        class Cap:
+            heard_to = 0.0
+
+            def alive(self):
+                return clock[0] < end_s
+
+            def close(self):
+                pass
+
+            def take(self):
+                a, b = Cap.heard_to, clock[0]
+                Cap.heard_to = b
+                n = int(round((b - a) * p.p.RATE))
+                t = a + np.arange(n) / p.p.RATE
+                loud = np.zeros(n, dtype=bool)
+                for s, e in speech:
+                    loud |= (t >= s) & (t < e)
+                return (np.where(loud, 3000, 0) * np.where(np.arange(n) % 2, 1, -1)).astype("<i2").tobytes()
+
+        def transcribe(cfg, pcm):
+            clock[0] += helper_s                        # the speech helper takes its time
+            return [answers.pop(0)] if answers else []
+
+        def beach_call(cfg, method, path, body, token):
+            if path == "/drivein/lines":
+                posted.extend(body["lines"])
+            return 200, {}
+
+        cuts_box = {}
+
+        def start_picture_loop(cfg, token, pics, grab, send, heard=None, cuts=None):
+            cuts_box["cuts"] = cuts
+            return None
+
+        class Watch:                                     # stands in for the picture loop: the cut lands when it's seen
+            def __init__(self, take):
+                self.take = take
+
+            def __call__(self):
+                if cut_at is not None and clock[0] >= cut_at and not cuts_box.get("done"):
+                    cuts_box["done"] = True
+                    cuts_box["cuts"].append(cut_at)
+                return self.take()
+
+        cap = Cap()
+        cap.take = Watch(cap.take)
+        saved = {k: getattr(self.p, k) for k in ("time", "transcribe", "beach_call", "start_picture_loop",
+                                                   "_end_on_close")}
+        try:
+            self.p.time, self.p.transcribe, self.p.beach_call = FakeTime, transcribe, beach_call
+            self.p.start_picture_loop, self.p._end_on_close = start_picture_loop, (lambda cfg, token: None)
+            import contextlib
+            import io
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.p._on_air({}, "t", set(), {"name": "show", "tab": True}, cap, grab=object())
+        finally:
+            for k, v in saved.items():
+                setattr(self.p, k, v)
+        return posted
+
+    def test_the_mark_comes_after_the_old_scenes_last_line_though_the_words_are_late(self):
+        # Old scene speaks 0-6.5 s; the cut is seen at 7.0 s; the helper answers 3 s later, after the cut.
+        lines = self.show(speech=[(0, 6.5), (7.2, 13.7)], cut_at=7.0,
+                          words=["Old scene words.", "New scene words."])
+        self.assertEqual(lines, ["Old scene words.", "(scene change)", "New scene words."])
+
+    def test_a_sentence_is_never_joined_across_the_mark(self):
+        lines = self.show(speech=[(0, 6.5), (7.2, 13.7)], cut_at=7.0,
+                          words=["The old scene ends and", "a new scene starts."])
+        self.assertEqual(lines, ["The old scene ends and", "(scene change)", "a new scene starts."])
+
+    def test_a_cut_in_silence_still_gets_its_mark(self):
+        lines = self.show(speech=[(0, 6.5)], cut_at=12.0, words=["Only words."])
+        self.assertEqual(lines, ["Only words.", "(scene change)"])
+
+    def test_no_cut_no_mark(self):
+        lines = self.show(speech=[(0, 6.5), (7.2, 13.7)], cut_at=None, words=["One.", "Two."])
+        self.assertEqual(lines, ["One.", "Two."])
+
+
 if __name__ == "__main__":
     unittest.main()
