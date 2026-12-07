@@ -1389,6 +1389,12 @@ def _on_air(cfg: dict, token: str, deny: set[str], choice: dict, cap: "ProcessCa
     # so the old scene's last line comes before it and the new scene's first after. An unfinished line is never joined
     # across a mark.
     cuts: collections.deque = collections.deque()
+    if grab is not None:                         # the picture and caption loops both grab: one at a time (Pharos, 12-07)
+        raw_grab, grab_lock = grab, threading.Lock()
+
+        def grab():
+            with grab_lock:
+                return raw_grab()
 
     def scene_mark(held_line):
         """The held line (the old scene's) goes first, then the mark. Returns (still on air, the new held line)."""
