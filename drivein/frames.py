@@ -62,6 +62,41 @@ def color_match(a: list[float], b: list[float]) -> float:
     return sum(min(x, y) for x, y in zip(a, b))
 
 
+# Captions read off the picture (12-07): subtitles sit in the bottom strip and are near-white. The model is asked to
+# read the strip only when the PATTERN of near-white pixels there changes (a new caption line), not whenever anything
+# in the strip moves, and not at all when there's no near-white text-like pattern in it.
+CAPTION_BAND = 0.25          # the bottom quarter of the picture
+MASK = (160, 24)             # cells of the strip's mask: a letter stroke still shows at this size
+WORK_WIDTH = 640             # the strip is judged at this width (letters stay sharp; any source size works the same)
+BRIGHT = 225                 # grayscale at or above which a pixel counts as caption-white
+CELL_LIT = 13                # a cell is lit when at least ~5% of its pixels are caption-white (255 * 0.05)
+
+
+def caption_strip(img, band: float = CAPTION_BAND):
+    w, h = img.size
+    return img.crop((0, int(h * (1 - band)), w, h))
+
+
+def bright_mask(img) -> bytes:
+    """Which cells of the strip hold caption-white strokes: one byte (0/1) per cell. White is found at a sharp size
+    FIRST and only then shrunk, so thin letters aren't averaged away into gray."""
+    from PIL import Image
+    g = img.convert("L")
+    w, h = g.size
+    if w > WORK_WIDTH:
+        g = g.resize((WORK_WIDTH, max(1, round(h * WORK_WIDTH / w))))
+    white = g.point(lambda v: 255 if v >= BRIGHT else 0)
+    small = white.resize(MASK, Image.Resampling.BOX)          # each cell: the share of its pixels that were white
+    return bytes(1 if v >= CELL_LIT else 0 for v in small.getdata())
+
+
+def mask_change(a: bytes, b: bytes) -> float:
+    """How different two captions' strokes are: the share of lit cells (in either) that differ. 0 the same caption,
+    near 1 another line. Movement elsewhere in the strip doesn't count: only lit cells are compared."""
+    lit = sum(1 for x, y in zip(a, b) if x or y)
+    return sum(x != y for x, y in zip(a, b)) / lit if lit else 0.0
+
+
 def looks_blank(img, floor: float = 6.0) -> bool:
     """A black or nearly uniform picture (a paused-at-black video, a minimized window): nothing to describe."""
     t = thumb(img)

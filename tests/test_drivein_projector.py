@@ -452,7 +452,7 @@ class SceneMarkPlacementTests(unittest.TestCase):
         self.assertEqual(list(cuts), [5.0])
         self.assertFalse(self.p.take_cuts(cuts, 4.0))
 
-    def show(self, speech, cut_at, words, helper_s=3.0, end_s=40.0):
+    def show(self, speech, cut_at, words, helper_s=3.0, end_s=40.0, caption_plan=None):
         """A pretend show: speech = [(start, end)] seconds of loud sound; a scene cut seen at cut_at; words = the
         speech helper's answer for each spoken piece in turn, taking helper_s seconds. Returns the screen's lines."""
         import numpy as np
@@ -512,15 +512,26 @@ class SceneMarkPlacementTests(unittest.TestCase):
                 if cut_at is not None and clock[0] >= cut_at and not cuts_box.get("done"):
                     cuts_box["done"] = True
                     cuts_box["cuts"].append(cut_at)
+                while plan and plan[0][0] <= clock[0] and "captions" in cuts_box:
+                    cuts_box["captions"].append(plan.pop(0))      # a caption read off the picture taken at that time
                 return self.take()
 
         cap = Cap()
         cap.take = Watch(cap.take)
+        plan = list(caption_plan or [])
+
+        def start_caption_loop(cfg, describer_, grab, captions):
+            if caption_plan is None:
+                return None, ""
+            cuts_box["captions"] = captions
+            return None, "on"
+
         saved = {k: getattr(self.p, k) for k in ("time", "transcribe", "beach_call", "start_picture_loop",
-                                                   "_end_on_close")}
+                                                   "_end_on_close", "start_caption_loop")}
         try:
             self.p.time, self.p.transcribe, self.p.beach_call = FakeTime, transcribe, beach_call
             self.p.start_picture_loop, self.p._end_on_close = start_picture_loop, (lambda cfg, token: None)
+            self.p.start_caption_loop = start_caption_loop
             import contextlib
             import io
             with contextlib.redirect_stdout(io.StringIO()):
@@ -548,6 +559,22 @@ class SceneMarkPlacementTests(unittest.TestCase):
     def test_no_cut_no_mark(self):
         lines = self.show(speech=[(0, 6.5), (7.2, 13.7)], cut_at=None, words=["One.", "Two."])
         self.assertEqual(lines, ["One.", "Two."])
+
+
+    def test_while_captions_come_the_ear_waits_and_marks_sit_between_captions(self):
+        # Captions read at 1 s and 4 s (old scene), a cut at 7.0 s, a caption at 8 s (new scene). The ear hears the
+        # same words, but they wait while captions come.
+        lines = self.show(speech=[(0, 6.5), (7.2, 13.7)], cut_at=7.0,
+                          words=["ear: old words.", "ear: new words."],
+                          caption_plan=[(1.0, "Old one."), (4.0, "Old two."), (8.0, "NAME: New one.")])
+        self.assertEqual(lines, ["Old one.", "Old two.", "(scene change)", "NAME: New one."])
+
+    def test_when_captions_stop_the_ear_comes_back(self):
+        # Captions only at the start; 20 s after the last one, the ear's words are the screen's words again.
+        lines = self.show(speech=[(0, 6.5), (30.0, 36.5)], cut_at=None, end_s=60.0,
+                          words=["ear: during captions.", "ear: after captions."],
+                          caption_plan=[(1.0, "A caption.")])
+        self.assertEqual(lines, ["A caption.", "ear: after captions."])
 
 
 if __name__ == "__main__":

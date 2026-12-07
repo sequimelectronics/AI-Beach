@@ -127,6 +127,78 @@ class SceneWatch:
         return out
 
 
+# Captions read off the picture (the keeper, 12-07: the projectionist already reads words on the screen; "we'd just
+# have to have him reading that part of the screen often enough to not miss anything").
+CAPTION_POLL_S = 0.5          # the strip is checked twice a second (a mask compare; the model isn't asked)
+CAPTION_LIT = 8               # fewer caption-white cells than this: no caption showing, nothing to read
+CAPTION_CHANGE = 0.25         # share of the caption's lit cells that must differ for a new reading
+CAPTION_GIVE_UP = 5           # failed readings in a row before caption reading stops for this show
+
+
+def _same_caption(a: str, b: str) -> bool:
+    fold = lambda t: re.sub(r"[^a-z0-9]+", " ", t.lower()).strip()  # noqa: E731
+    return fold(a) == fold(b)
+
+
+class CaptionLoop(threading.Thread):
+    """Reads the show's captions off the bottom of the picture, a line at a time. on_caption(text, at) gets each new
+    caption with the time its picture was taken. read(jpeg) -> the caption text or "" (the describer's read_caption)."""
+
+    def __init__(self, grab, read, on_caption, band: float = _frames.CAPTION_BAND, poll: float = CAPTION_POLL_S,
+                 say=print, clock=time.monotonic, sleep=None):
+        super().__init__(name="drivein-captions", daemon=True)
+        self.grab, self.read, self.on_caption = grab, read, on_caption
+        self.band, self.poll, self.say, self.clock = float(band), poll, say, clock
+        self.stop_event = threading.Event()
+        self._sleep = sleep or self.stop_event.wait
+        self.last_mask: bytes | None = None
+        self.last_text = ""
+        self.failures = 0
+        self.reads = 0
+
+    def stop(self) -> None:
+        self.stop_event.set()
+
+    def step(self) -> str | None:
+        at = self.clock()
+        img = self.grab()
+        if img is None:
+            return None
+        strip = _frames.caption_strip(img, self.band)
+        mask = _frames.bright_mask(strip)
+        if sum(mask) < CAPTION_LIT:                         # no caption showing: the next one is new whatever it says
+            self.last_mask, self.last_text = mask, ""
+            return None
+        if self.last_mask is not None and _frames.mask_change(self.last_mask, mask) < CAPTION_CHANGE:
+            return None                                     # the same caption still up
+        self.last_mask = mask
+        self.reads += 1
+        try:
+            text = self.read(_frames.to_jpeg(strip))
+        except _describer.DescriberError as e:
+            self.failures += 1
+            self.say(f"(captions: {e})")
+            if self.failures >= CAPTION_GIVE_UP:
+                self.say("(captions: stopped for this show after repeated failures; the ear's words carry on)")
+                self.stop()
+            return None
+        self.failures = 0
+        text = " ".join((text or "").split())
+        if not text or (self.last_text and _same_caption(text, self.last_text)):
+            return None
+        self.last_text = text
+        self.on_caption(text, at)
+        return text
+
+    def run(self) -> None:
+        while not self.stop_event.is_set():
+            try:
+                self.step()
+            except Exception as e:                          # never take the show down with it
+                self.say(f"(captions: unexpected trouble, {type(e).__name__}: {e})")
+            self._sleep(self.poll)
+
+
 class PictureLoop(threading.Thread):
     def __init__(self, grab, describer, send, wants=None, allowed_words=(), pace=DEFAULT_PACE, poll=POLL_S,
                  say=print, clock=time.monotonic, sleep=None, heard=None, story=True, genre="", notes="",

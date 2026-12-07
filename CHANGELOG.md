@@ -11,6 +11,12 @@ What changed, newest first, one line per change. Each line starts with what kind
 Commit hashes are in brackets, for anyone who wants the details. Engine patches (`patches/`) apply to
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
+## 2026-12-07
+- **Feature**: the Drive-In projector can read the show's captions off the picture (subtitles switched on in a
+  streaming site, player or game): exact words, speaker names when the subtitles carry them. Read only when a new
+  caption line appears; while captions come they are the screen's words and the ear's wait; 20 seconds without one
+  and the ear is back. Off unless set; `"captions": "test"` shows them only in the projector's window.
+
 ## 2026-12-06
 - **Fix**: the Drive-In card no longer asks for "very short" comments during a show: short, but say what you're
   actually noticing (a joke, a question, a guess), and answer anyone who talks to you. A small model had read the old line

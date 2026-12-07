@@ -1140,6 +1140,39 @@ def start_picture_loop(cfg: dict, token: str, describer_, grab, send, heard=None
     return loop
 
 
+CAPTION_HOLD_S = 20      # captions read in the last this-many seconds: they're the show's words, the ear's wait
+
+
+def start_caption_loop(cfg: dict, describer_, grab, captions):
+    """Captions read off the picture (12-07): "captions" in the vision settings. "test": each caption read is shown only
+    in this window, beside the ear's words, to compare on a show the keeper knows; "on": while captions are coming they
+    are the screen's words (with any speaker names they carry) and the ear's words wait, back as soon as captions stop
+    for CAPTION_HOLD_S; anything else: off. Needs a describer that can read (llama-server or openai)."""
+    mode = str((cfg.get("vision") or {}).get("captions", "")).lower()
+    if describer_ is None or mode not in ("test", "on"):
+        return None, mode
+    read = getattr(describer_, "read_caption", None)
+    if read is None:
+        print("(Captions: reading them needs a llama-server or openai describer; the ear's words carry on.)")
+        return None, mode
+    _, frames, seeing = _picture_modules()
+    started = time.monotonic()
+
+    def on_caption(text: str, at: float) -> None:
+        if mode == "on":
+            captions.append((at, text))
+        else:
+            when = int(at - started)
+            print(f"  (test: caption at {when // 60}:{when % 60:02d}: {text})")
+
+    band = float(cfg["vision"].get("caption_band", frames.CAPTION_BAND))
+    loop = seeing.CaptionLoop(grab, read, on_caption, band=band)
+    print("    (Captions: " + ("ON, read off the picture; the ear's words wait while they come." if mode == "on" else
+                               "TEST, shown only in this window.") + ")")
+    loop.start()
+    return loop, mode
+
+
 _typing: dict = {"on": False, "text": ""}      # N pressed: the projectionist is typing new show notes
 
 
@@ -1365,9 +1398,34 @@ def _on_air(cfg: dict, token: str, deny: set[str], choice: dict, cap: "ProcessCa
 
     loop = start_picture_loop(cfg, token, pics, grab, send, heard, cuts) if grab else None
     sound_q = start_sound_worker(ears, send) if ears is not None else None
+    # Captions read off the picture (12-07). While they come ("on"), they are the screen's words, sent in the order the
+    # pictures were taken with any scene mark between them, and the ear's words wait (shown only in this window).
+    captions: collections.deque = collections.deque()
+    caption_loop, caption_mode = start_caption_loop(cfg, pics, grab, captions) if grab else (None, "")
+    last_caption = -1e9
+
+    def captions_flowing() -> bool:
+        return caption_mode == "on" and time.monotonic() - last_caption < CAPTION_HOLD_S
+
     try:
         while True:
             pace_keys(loop)
+            if captions:                                 # new captions: out with any scene cut that came between them
+                batch = []
+                while captions:
+                    at, text = captions.popleft()
+                    batch.append((at, text))
+                    last_caption = max(last_caption, at)
+                marked = False
+                while cuts and cuts[0] <= last_caption:  # a cut seen before the newest caption: placed by its time
+                    cut_at = cuts.popleft()
+                    if not marked:
+                        batch.append((cut_at, SCENE_MARK))
+                        marked = True
+                held, last_speech = None, time.monotonic()
+                if not send([text for _, text in sorted(batch)]):
+                    beach_ended = True
+                    break
             if not cap.alive():
                 print("Tab sharing stopped: the show ends." if choice.get("tab") else
                       "The program closed: capture stopped. Run again to pick a program.")
@@ -1397,6 +1455,10 @@ def _on_air(cfg: dict, token: str, deny: set[str], choice: dict, cap: "ProcessCa
                         if HELPER is not None and HELPER.poll() is not None:
                             print("Its last words:\n  " + "\n  ".join(list(HELPER.last_words)[-5:]))
                         break
+                    if lines and captions_flowing():   # captions are the words now: the ear's are only shown here
+                        for ln in lines:
+                            print("  (ear, captions on)", ln)
+                        lines, held, last_speech, spoke = [], None, time.monotonic(), True
                     if lines:
                         last_speech, spoke = time.monotonic(), True
                         if take_cuts(cuts, piece_mid):      # the scene changed before most of these words
@@ -1416,7 +1478,7 @@ def _on_air(cfg: dict, token: str, deny: set[str], choice: dict, cap: "ProcessCa
                         if not send(out):
                             held, beach_ended = None, True
                             break
-                if not spoke and take_cuts(cuts, piece_end):  # no words this piece: the mark goes when it's heard
+                if not spoke and not captions_flowing() and take_cuts(cuts, piece_end):  # no words: the mark goes now
                     on_air, held = scene_mark(held)
                     if not on_air:
                         beach_ended = True
@@ -1435,6 +1497,8 @@ def _on_air(cfg: dict, token: str, deny: set[str], choice: dict, cap: "ProcessCa
     finally:
         if loop is not None:
             loop.stop()
+        if caption_loop is not None:
+            caption_loop.stop()
         if sound_q is not None:
             sound_q.put(None)                        # the sound worker finishes what it has and stops
         cap.close()
@@ -1443,6 +1507,8 @@ def _on_air(cfg: dict, token: str, deny: set[str], choice: dict, cap: "ProcessCa
     # show stopped mid-piece lost its final line.
     buf += cap.take()
     last: list[str] = []
+    if captions_flowing():                       # the captions already carried the last words
+        buf, held = b"", None
     if buf and not beach_ended and rms(buf) >= QUIET_RMS / 3:
         try:
             last = transcribe(cfg, buf[: 29 * RATE * 2])

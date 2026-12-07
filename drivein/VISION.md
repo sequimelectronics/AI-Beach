@@ -80,6 +80,16 @@ It's optional. Without a `"vision"` section in `projector.json`, the Drive-In wo
   (`colors 0.31 like the last minute's shots`), and nothing goes on the screen. Watch a show you know; if it marks
   cuts that stay in one place, lower `"scene_match"` a little (0.4); if it misses real scene changes, raise it
   (0.6). Then `"scenes": "on"`.
+- **Captions read off the picture** (optional, `"captions"`). If the show has subtitles switched on (a streaming
+  site, a player, a game), the projectionist can read them instead of guessing words by ear: exact words, and the
+  speaker's name when the subtitles carry one. Twice a second the projector looks at the bottom quarter of the
+  picture for caption-white strokes; only when they change (a new caption line) is the model asked to copy the
+  text exactly, so it's asked about once per line and never in silence. No name net here: these are the show's own
+  words, like the ear's. While captions come, they are the screen's words and the ear's wait (shown only in the
+  projector's window); 20 seconds without a caption and the ear's words are back. Scene marks sit between captions
+  by time. Start with `"captions": "test"`: each caption read appears only in the projector's window, beside the
+  ear's words, to compare. Then `"captions": "on"`. Needs a describer that can read (`llama-server` or
+  `openai`); `caption_band` (default 0.25) is how much of the bottom of the picture counts as the caption strip.
 - **The describer** is the swap point: pictures in, one plain line out. It lives in
   [`describer.py`](describer.py), and the rest of the projector doesn't care which model is behind it.
 - **The name net.** Every description, from any model, goes through `scrub()`, which replaces what looks like a
@@ -304,13 +314,15 @@ All under `"vision"` in `projector.json`.
 | `remote_ok` | openai | `false` | Allow a server that isn't on this computer (pictures leave it) |
 | `extra_body` | openai | `{}` | Extra fields sent with every request (server-specific options) |
 | `command` | command | (required) | Your program, as a list starting with its full path |
-| `prompts` | llama-server, openai | built in | `{"short": ..., "long": ..., "change": ...}`: replace any ("change" gets two pictures) |
+| `prompts` | llama-server, openai | built in | `{"short": ..., "long": ..., "change": ..., "caption": ...}`: replace any ("change" gets two pictures) |
 | `timeout_s` | all | `60` | How long one description may take |
 | `pace` | all | `3` | 1 (calm) to 5 (max); see the table above. **+**/**−** in the window during a show |
 | `story_so_far` | all | `true` | Two pictures per look, plus the words said since the last look |
 | `genre`, `notes` | all | (none) | Starting answers to the two show-start questions (notes: 25 words, what's on stage) |
 | `scenes` | all | off | `"test"`: say in the window where a scene would be marked; `"on"`: `(scene change)` lines on the screen |
 | `scene_match` | all | `0.5` | Colors alike at or above this (0 to 1) keep a cut in the same scene |
+| `captions` | llama-server, openai | off | `"test"`: captions read off the picture shown in the window only; `"on"`: they're the screen's words while they come |
+| `caption_band` | llama-server, openai | `0.25` | How much of the bottom of the picture is the caption strip |
 
 Listening, under `"hearing"` (see [Listening](#listening)):
 

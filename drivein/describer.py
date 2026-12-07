@@ -66,6 +66,12 @@ DEFAULT_PROMPTS = {
                "In one short sentence of at most 15 words, say what is happening now, as an action: what someone or "
                "something does. If a simple action must have happened in between, say that action. If nobody is "
                "doing anything, say briefly what the scene shows. " + _PEOPLE + NO_NAMES),
+    # Captions read off the picture (the keeper, 12-07: "we know the projectionist can read the words on the screen").
+    # The picture is only the bottom strip of the frame, where subtitles sit. Exact copy, nothing added: the show's own
+    # words go on the screen as they are, names included (they're spoken words, not the model's guesses).
+    "caption": ("This is the bottom strip of a frame from a video. If it shows subtitles or captions, copy their text "
+                "exactly, word for word, as one line (join two lines with a space). Keep a speaker's name or a sound "
+                "label if the captions show one. If there are no subtitles, answer only NONE. Write nothing else."),
 }
 ABOUT_MAX = 300      # characters of the projectionist's genre + show notes handed to the model (notes: 25 words)
 
@@ -202,7 +208,7 @@ class OpenAIDescriber:
         self.extra = extra or {}
 
     def describe(self, jpeg: bytes, detail: str = "short", context: str = "", previous: bytes | None = None,
-                 about: str = "") -> str:
+                 about: str = "", settings: dict | None = None) -> str:
         """`previous` (the picture last described) makes it a two-picture "what changed" look (detail "change").
         `about`: the projectionist's genre + show notes (may be empty)."""
         pictures = ([previous] if previous else []) + [jpeg]
@@ -217,6 +223,7 @@ class OpenAIDescriber:
             # Many servers pass this to the model's chat template: "answer, don't reason first" for thinking models.
             "chat_template_kwargs": {"enable_thinking": False},
             **self.extra,
+            **(settings or {}),          # per call (a caption reading: temperature 0); never shared between threads
         }
         if self.model:
             body["model"] = self.model
@@ -238,6 +245,11 @@ class OpenAIDescriber:
         except (ValueError, KeyError, IndexError) as e:
             raise DescriberError("the vision server's answer wasn't a chat completion") from e
         return tidy(msg.get("content") or "")
+
+    def read_caption(self, jpeg: bytes) -> str:
+        """The caption in this strip, copied exactly, or "" when there is none."""
+        text = self.describe(jpeg, "caption", settings={"temperature": 0.0, "max_tokens": 80})
+        return "" if text.strip(" .").upper() in ("", "NONE", "NO SUBTITLES", "NO CAPTIONS") else text
 
     def close(self) -> None:
         pass
@@ -349,9 +361,11 @@ def make_describer(vision: dict, log_dir: str | None = None):
     kind = vision.get("kind", "llama-server")
     timeout = float(vision.get("timeout_s", DEFAULT_TIMEOUT_S))
     prompts = vision.get("prompts")
-    if prompts is not None and not (isinstance(prompts, dict) and set(prompts) <= {"short", "long", "change"}
+    if prompts is not None and not (isinstance(prompts, dict)
+                                    and set(prompts) <= {"short", "long", "change", "caption"}
                                     and all(isinstance(v, str) and v.strip() for v in prompts.values())):
-        raise DescriberError('vision "prompts" is {"short": "...", "long": "...", "change": "..."} (any of them)')
+        raise DescriberError('vision "prompts" is {"short": "...", "long": "...", "change": "...", "caption": "..."} '
+                             '(any of them)')
     if kind == "llama-server":
         return LlamaServerDescriber(
             vision.get("server", ""), vision.get("model", ""), vision.get("mmproj", ""),

@@ -44,6 +44,12 @@ class TidyAndScrubTests(unittest.TestCase):
     def test_the_default_prompts_carry_the_no_names_rule(self):
         # The keeper (11-03): never name anyone, not "don't guess": a model that thinks it knows isn't guessing.
         for key, p in describer.DEFAULT_PROMPTS.items():
+            if key == "caption":
+                # Captions are copied, not described (12-07): a name in them is the show's own word, like the ear's
+                # words; the model is asked to copy text, never to say who it sees.
+                self.assertIn("copy their text exactly", p)
+                self.assertNotIn("recognize", p)
+                continue
             self.assertIn("Never name anyone you recognize", p, key)
             self.assertNotIn("guess", p.lower())
             self.assertNotIn("surprising", p.lower())       # it made MiniCPM-V pad with "something unusual"
@@ -526,6 +532,101 @@ class SceneMarkTests(unittest.TestCase):
         off = self.seeing.PictureLoop(grab=grab, describer=Quiet(), send=lambda lines: True, clock=lambda: now[0],
                                       say=lambda m: None, pace=1)
         self.assertIsNone(off.scenes)                   # off unless the projectionist turns it on
+
+
+class CaptionReadingTests(unittest.TestCase):
+    """Captions read off the picture (12-07): the describer copies the strip's text exactly (no name net), and the loop
+    asks it only when a new caption line appears."""
+
+    def setUp(self):
+        try:
+            from PIL import Image, ImageDraw
+        except ImportError:
+            self.skipTest("Pillow not installed")
+        import frames
+        import seeing
+        self.Image, self.Draw, self.frames, self.seeing = Image, ImageDraw, frames, seeing
+
+    def test_read_caption_copies_exactly_and_none_is_empty(self):
+        seen = []
+
+        class D(describer.OpenAIDescriber):
+            def describe(self, jpeg, detail="short", context="", previous=None, about="", settings=None):
+                seen.append((detail, settings))
+                return answers.pop(0)
+
+        answers = ["Whatsit: Is that a doohicky?", "NONE", "None."]
+        d = D("http://127.0.0.1:9/v1")
+        self.assertEqual(d.read_caption(b"jpeg"), "Whatsit: Is that a doohicky?")   # the name stays: spoken words
+        self.assertEqual(d.read_caption(b"jpeg"), "")
+        self.assertEqual(d.read_caption(b"jpeg"), "")
+        self.assertEqual(seen[0], ("caption", {"temperature": 0.0, "max_tokens": 80}))
+        self.assertIn("exactly", describer.DEFAULT_PROMPTS["caption"])
+        with self.assertRaises(describer.DescriberError):
+            describer.make_describer({"kind": "openai", "url": "http://127.0.0.1:9/v1", "prompts": {"other": "x"}})
+
+    def frame(self, caption=None, scene=(40, 60, 120), shift=0):
+        """A 640x360 picture with something moving in the bottom strip, and optionally a white caption line."""
+        img = self.Image.new("RGB", (640, 360), scene)
+        d = self.Draw.Draw(img)
+        d.rectangle((100 + shift, 300, 160 + shift, 330), fill=(90, 200, 90))    # something moving in the strip
+        if caption:                                       # real white letters, centered near the bottom
+            from PIL import ImageFont
+            font = ImageFont.load_default(size=26)
+            w = d.textlength(caption, font=font)
+            d.text((320 - w / 2, 312), caption, fill=(250, 250, 250), font=font)
+        return img
+
+    def loop(self, answers):
+        picture, reads, got = [self.frame()], [], []
+
+        def read(jpeg):
+            reads.append(jpeg)
+            return answers.pop(0) if answers else ""
+
+        L = self.seeing.CaptionLoop(lambda: picture[0], read, lambda text, at: got.append(text),
+                                    say=lambda m: None, clock=lambda: 0.0)
+        return L, picture, reads, got
+
+    def test_reads_only_new_caption_lines(self):
+        L, picture, reads, got = self.loop(["Hello there.", "How are you?"])
+        L.step()
+        self.assertEqual(reads, [])                       # no caption-white in the strip: the model isn't asked
+        for shift in (0, 40, 80):                         # something moves in the strip, no caption: still not asked
+            picture[0] = self.frame(shift=shift)
+            L.step()
+        self.assertEqual(reads, [])
+        picture[0] = self.frame("Hello there.")
+        L.step()
+        L.step()                                          # the same caption still up: read once
+        picture[0] = self.frame("Hello there.", shift=40)
+        L.step()                                          # movement beside it doesn't count as a new line
+        self.assertEqual((len(reads), got), (1, ["Hello there."]))
+        picture[0] = self.frame("How are you doing today?")
+        L.step()
+        self.assertEqual(got, ["Hello there.", "How are you?"])
+
+    def test_none_and_repeats_are_not_passed_on(self):
+        L, picture, reads, got = self.loop(["", "Same line.", "Same line!"])
+        for c in ("A white sign on a wall", "Same line.", "Same  line, again"):
+            picture[0] = self.frame(c)
+            L.step()
+        self.assertEqual(len(reads), 3)
+        self.assertEqual(got, ["Same line."])            # NONE gave nothing; the reread of the same words isn't new
+
+    def test_a_failing_reader_gives_up_and_the_ear_carries_on(self):
+        said = []
+
+        def read(jpeg):
+            raise describer.DescriberError("no model")
+
+        picture = [self.frame("x")]
+        L = self.seeing.CaptionLoop(lambda: picture[0], read, lambda t, a: None, say=said.append, clock=lambda: 0.0)
+        for n in range(self.seeing.CAPTION_GIVE_UP):
+            picture[0] = self.frame(["Where is it?", "Under the doohicky.", "No, the other one!", "Oh. Thanks.", "Any time at all."][n])
+            L.step()
+        self.assertTrue(L.stop_event.is_set())
+        self.assertIn("the ear's words carry on", said[-1])
 
 
 if __name__ == "__main__":
