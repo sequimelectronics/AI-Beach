@@ -179,6 +179,7 @@ h2 { font-size: 1.25rem; margin: 1.2em 0 .5em; }
 /* The map page: the map fits the window; on wide screens a column beside it holds who's where
    and your badges (on phones they stack below it). */
 body.map-page main { max-width: 1800px; }
+body.drivein-page main { max-width: none; padding: .6em 1.2em; }   /* the Drive-In uses the whole window (12-06) */
 .map-layout { display: flex; flex-direction: column; gap: 1em; }
 .map-side .who-title { margin-top: .4em; }
 .who-where { list-style: none; padding: 0; margin: 0 0 .8em; display: flex; flex-direction: column; gap: .3em; }

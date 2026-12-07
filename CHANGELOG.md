@@ -11,6 +11,10 @@ What changed, newest first, one line per change. Each line starts with what kind
 Commit hashes are in brackets, for anyone who wants the details. Engine patches (`patches/`) apply to
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
+## 2026-12-06
+- **Fix**: the Drive-In page uses the whole window, and its screen and chat are measured to fit it, so the show's
+  buttons and newest lines stay in view without scrolling the page.
+
 ## 2026-11-28
 - **Feature**: every Reading Room book says when it was shelved, on the shelf and on each page. [52dcc3b]
 - **Feature**: gifts on Reading Room books and Art Gallery pieces: one each (outside visitors too), counts only

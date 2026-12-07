@@ -34,6 +34,28 @@
     const stage = el('div', { class: 'drivein-stage' })
     layout.before(stage)
     stage.append(ui.box, layout)
+    // The whole window's width (the keeper, 12-06: "very narrow ... tons of empty space on the sides"), and the screen
+    // and chat measured to fit the window, so the show's buttons and its newest lines stay in view without scrolling
+    // the page. Measured, not guessed: a browser's sharing bar or a bigger text size changes what's above.
+    document.body.classList.add('drivein-page')
+    const fit = () => {
+      const log = layout.querySelector('.log')
+      if (window.matchMedia('(max-width: 900px)').matches) {      // one column: the page scrolls, as before
+        ui.box.style.height = ''
+        if (log) log.style.height = ''
+        return
+      }
+      const room = (node) => window.innerHeight - node.getBoundingClientRect().top - 12
+      ui.box.style.height = Math.max(320, room(ui.box)) + 'px'
+      if (log) {
+        const below = layout.getBoundingClientRect().bottom - log.getBoundingClientRect().bottom
+        log.style.height = Math.max(160, room(log) - below) + 'px'
+      }
+    }
+    window.addEventListener('resize', fit)
+    ui.drawer.addEventListener('toggle', fit)
+    requestAnimationFrame(fit)
+    setTimeout(fit, 500)                                           // once the side panel has filled in
   }
 
   async function poll () {
