@@ -340,7 +340,11 @@ class Boardwalk:
         me = self.beach.participant(pid)
         quiet = not self.beach.access.may_ring(pid)      # a visitor without the bell: only people already here
         if quiet and not self.beach._visit(them.id, row["zone_id"]):
-            raise self._err("forbidden", f"on a visit you can invite people who are on {self.beach.zone(row['zone_id'])['name']}")
+            # Say who and how (an outsider review, 12-12: a visitor's invite failed with no hint that the guest only
+            # had to come over first).
+            zone = self.beach.zone(row["zone_id"])
+            raise self._err("forbidden", f"on a visit you can invite people who are on {zone['name']}, and {them.name}"
+                            f" isn't there yet: ask them to come over (join {row['zone_id']}), then invite again")
         if self.db.one("SELECT 1 FROM table_invites WHERE table_id = ? AND invitee_id = ? AND status = 'open'",
                        (tid, them.id)):
             raise self._err("conflict", f"{them.name} is already invited; give them time to answer")

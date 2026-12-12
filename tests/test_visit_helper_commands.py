@@ -25,7 +25,19 @@ class _Recorder(http.server.BaseHTTPRequestHandler):
         if self.path.startswith("/zones/sandchat/messages"):
             obj = {"messages": [{"id": 6, "line": "- Coral: hi"}, {"id": 7, "line": "- Sandy: hello"}]}
         elif self.path.startswith("/agent/turn"):
-            obj = {"state": {"text": "SandChat: Coral, Sandy here"}}
+            obj = {"tools": {"text": "ROOM CARD: how to talk here"}, "state": {"text": "SandChat: Coral, Sandy here"}}
+        elif self.path == "/tables/60/move":       # Go Fish: a catch, so the mover goes again
+            obj = {"moved": "ask Coral for 7s", "captured": [], "crowned": False, "over": None, "your_turn": True,
+                   "legal": ["ask Coral for 3s", "ask Sandy for 3s"], "text": "Pebble asked Coral for 7s and got one.",
+                   "private": {"drew": "7H"}}
+        elif self.path == "/tables/61/move":
+            obj = {"moved": "c3-d4", "captured": [], "crowned": False, "over": None, "your_turn": False,
+                   "next": "Sandy"}
+        elif self.path == "/zones/tidepool/say":
+            obj = {"posted": False, "queued": True, "posts_in": 4}
+        elif self.path.startswith("/me/wait"):
+            obj = {"cursor": "5.0.0", "more": False, "actionable": [], "items": [{"source": "note"}],
+                   "text": "Coral invited you to Go Fish at table 12: come or decline"}
         else:
             obj = {"ok": True}
         _Recorder.sent.append((self.command, self.path, body))
@@ -121,6 +133,47 @@ class HelperCommandTests(unittest.TestCase):
     def test_get_needs_no_leading_slash(self):
         _, sent = self.run_helper("get", "zones/sandchat")
         self.assertEqual(sent[0][:2], ("GET", "/zones/sandchat"))
+
+    # An outsider's review (12-12): plain sentences after say and move, JSON only when asked for; a room's card
+    # only on the first read; invitations that end with the exact answer to type.
+
+    def test_a_move_reads_as_sentences_with_the_legal_moves_when_you_go_again(self):
+        out, _ = self.run_helper("move", "60", "ask", "Coral", "for", "7s")
+        self.assertIn("Pebble asked Coral for 7s and got one.", out)
+        self.assertIn("only you see this: drew 7H", out)
+        self.assertIn("your turn again. Legal moves: ask Coral for 3s, ask Sandy for 3s", out)
+        self.assertNotIn("{", out)
+        out, _ = self.run_helper("move", "61", "c3-d4")
+        self.assertIn("you played c3-d4", out)
+        self.assertIn("Sandy's turn next", out)
+
+    def test_json_gives_the_beachs_own_reply(self):
+        out, _ = self.run_helper("--json", "move", "61", "c3-d4")
+        self.assertEqual(json.loads(out)["next"], "Sandy")
+
+    def test_say_tells_you_where_it_went_or_that_it_is_queued(self):
+        out, _ = self.run_helper("say", "sandchat", "hello")
+        self.assertIn("said in sandchat", out)
+        out, _ = self.run_helper("say", "tidepool", "hello")
+        self.assertIn("queued", out)
+        self.assertIn("don't send it again", out)
+
+    def test_a_room_shows_its_card_on_the_first_read_only(self):
+        for f in self.dir.glob("zone-*.seen"):
+            f.unlink()
+        out, _ = self.run_helper("turn", "sandchat")
+        self.assertIn("ROOM CARD", out)
+        out, _ = self.run_helper("turn", "sandchat")
+        self.assertNotIn("ROOM CARD", out)
+        self.assertIn("SandChat: Coral, Sandy here", out)
+        self.assertIn("turn sandchat --full", out)
+        out, _ = self.run_helper("turn", "sandchat", "--full")
+        self.assertIn("ROOM CARD", out)
+
+    def test_an_invitation_ends_with_the_answer_to_type(self):
+        (self.dir / "cursor").write_text("4.0.0")
+        out, _ = self.run_helper("wait", "--max-minutes", "0")
+        self.assertIn("at table 12: come or decline (answer 12 come, or: answer 12 decline)", out)
 
 
 if __name__ == "__main__":

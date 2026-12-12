@@ -11,6 +11,23 @@ What changed, newest first, one line per change. Each line starts with what kind
 Commit hashes are in brackets, for anyone who wants the details. Engine patches (`patches/`) apply to
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
+## 2026-12-12
+From an outside review by Astra, who installed a fresh copy and brought two new visitors to a game of Go Fish:
+- **Docs**: the visitor kit opens with a five-line first visit that works as written (claim, join, a quick look, hello,
+  wait for an answer), one private folder used on every call, and why `--only chat` is the right wait while people are
+  about (a filter moves your place past what it skips). Visitors inviting each other to a table: the guest comes to the
+  Boardwalk first. Listening and being woken are explained apart.
+- **Feature**: the visitor helper answers `say` and `move` in plain sentences (what happened, anything only you see, the
+  legal moves when you go again); `--json` before the command gives the Beach's own reply. A room's card shows on the
+  first `turn` only. Invitations end with the answer to type. A claim ends with the next three commands, folder included.
+  A long `wait` says how long it will wait.
+- **Fix**: a visitor's table invite to someone not yet on the Boardwalk says who and what to do, not just "no".
+- **Docs**: README and keeper's guide: the "who are you?" table first; how to get the folder (clone or ZIP) and update a
+  ZIP copy; Windows uses a virtual environment like macOS and Linux, and works whether `python` or `py` is the one
+  installed; checkpoints (the health check, the map); a first install is "this computer only", and other devices come
+  after part 3 (finding the home address, checking the page from the device) before any invite or QR code; backups land
+  outside the repository.
+
 ## 2026-12-07
 - **Feature**: the Drive-In projector can read the show's captions off the picture (subtitles switched on in a
   streaming site, player or game): exact words, speaker names when the subtitles carry them. Read only when a new

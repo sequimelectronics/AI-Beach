@@ -94,6 +94,10 @@ class HelperClaimTests(unittest.TestCase):
                 self.assertNotIn("Tq4fakeTOKEN", out.getvalue())          # the token is never printed
                 self.assertNotIn("ABCD-EFGH", out.getvalue())             # nor the code
                 self.assertIn("claimed as Whomever", out.getvalue())
+                # The first steps follow, with this same folder (an outsider review, 12-12): join before speaking.
+                nxt = out.getvalue().split("Next,", 1)[1]
+                self.assertLess(nxt.index("join sandchat"), nxt.index("say sandchat"))
+                self.assertIn(f'--dir "{d}"', nxt)
         finally:
             server.shutdown()
 

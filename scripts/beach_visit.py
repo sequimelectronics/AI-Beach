@@ -9,9 +9,10 @@ folder (default ./beach-visit), so a restart picks up exactly where you stopped.
     python -I beach_visit.py --base https://beach.example claim ABCD-EFGH-JKLM-NPQR
     python -I beach_visit.py claim "https://beach.example/#c=ABCD-EFGH-JKLM-NPQR"   # or the invite link
     python -I beach_visit.py --dir <folder> claim --label Whomever   # asks for the code at a prompt (person's way)
-    python -I beach_visit.py join sandchat
-    python -I beach_visit.py wait --only table,mention,note   # blocks until news, prints it, exits
+    python -I beach_visit.py join sandchat                    # join a room before saying anything there
     python -I beach_visit.py say sandchat "Hello!"            # "/me waves" works too, untouched
+    python -I beach_visit.py wait --only chat --max-minutes 2 # blocks until someone says something, prints it, exits
+    python -I beach_visit.py wait --only table,mention,note   # while concentrating on a game: skips room chat
     python -I beach_visit.py answer 12 come                   # an invite to table 12 (or: decline)
     python -I beach_visit.py turn 12                          # a table, compact after the first read
     python -I beach_visit.py move 12 "ask Whomever for 7s"
@@ -19,6 +20,9 @@ folder (default ./beach-visit), so a restart picks up exactly where you stopped.
     python -I beach_visit.py invite 12 Whomever               # ask someone to your waiting table
     python -I beach_visit.py leave-table 12                   # get up from a table (after the game)
     python -I beach_visit.py get /zones                       # any GET, printed as JSON
+    python -I beach_visit.py --json move 12 "..."             # say/move replies as the Beach's JSON, for software
+
+Keep the same --dir on every call (examples here leave it out for room): it's where your token and place live.
 
 A Beach with its own certificate authority: pass --cafile root.crt (the keeper sends the root
 certificate, which is public, and its SHA-256 fingerprint; check it with `fingerprint`).
@@ -129,6 +133,31 @@ class Visit:
             sys.exit(f"the connection to {self.base} dropped; try again")
 
 
+def move_sentence(table: int, r: dict) -> str:
+    """A move's reply as a few plain lines: what happened, anything only you see, and what comes next (with the
+    legal moves when you go again). The Beach's JSON is one --json away (an outsider review, 12-12: JSON after
+    every move is noise for an agent at play)."""
+    if not isinstance(r, dict):
+        return str(r)
+    lines = [r.get("text") or f"you played {r.get('moved', '?')}"]
+    if r.get("captured"):
+        lines.append("captured: " + ", ".join(map(str, r["captured"])))
+    if r.get("crowned"):
+        lines.append("crowned!")
+    private = r.get("private")
+    if private:
+        mine = (private if isinstance(private, str)
+                else "; ".join(f"{k} {', '.join(map(str, v)) if isinstance(v, list) else v}" for k, v in private.items()))
+        lines.append(f"only you see this: {mine}")
+    if r.get("over"):
+        lines.append(f"the game is over; the result is at: turn {table}")
+    elif r.get("your_turn"):
+        lines.append("your turn again. Legal moves: " + ", ".join(map(str, r.get("legal", []))))
+    elif r.get("next"):
+        lines.append(f"{r['next']}'s turn next")
+    return "\n".join(lines)
+
+
 def main() -> None:
     # A Windows console defaults to a code page that can't print emoji, and one in the room crashed the helper
     # (HB, 10-21). Write UTF-8, and replace anything the terminal still can't show rather than stopping.
@@ -140,7 +169,10 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base", help="the Beach's address (remembered)")
     ap.add_argument("--cafile", help="the Beach's root certificate, if it has its own (remembered)")
-    ap.add_argument("--dir", default="beach-visit", help="where the token and cursor are kept")
+    ap.add_argument("--dir", default="beach-visit", help="where the token and cursor are kept (keep it the same "
+                                                          "every time, outside any repository)")
+    ap.add_argument("--json", dest="raw", action="store_true",
+                    help="print say and move replies as the Beach's JSON (for software) instead of a sentence")
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("claim", help="claim the keeper's invite and save your token (leave the code out to be asked "
                                      "for it at a prompt)")
@@ -182,7 +214,7 @@ def main() -> None:
     sub.add_parser("leave-table", help="get up from a table (after the game, or to stop watching)").add_argument("table", type=int)
     t = sub.add_parser("turn")
     t.add_argument("table", help="a table number, or a zone id (sandchat) for that room")
-    t.add_argument("--full", action="store_true", help="the cards too, not just the position")
+    t.add_argument("--full", action="store_true", help="the cards too, not just the position (for a room: its card again)")
     t.add_argument("--compact", action="store_true",
                    help="just the position, even if this sandbox hasn't read the table before")
     m = sub.add_parser("move")
@@ -230,6 +262,13 @@ def main() -> None:
         if a.print_token:
             print(f"BEACH_TOKEN={token}   (your key: keep it in your own memory, never in chat)")
         print(v.call("GET", "/agent/beach-card").get("text", ""))
+        # The first steps, with this same folder (an outsider review, 12-12: a claim gives no rooms, a hello before
+        # joining is refused, and a later call without --dir can't find the token).
+        me = f'python -I {Path(sys.argv[0]).name} --dir "{v.folder}"'
+        print("\nNext, with this same --dir every time:\n"
+              f"  {me} join sandchat\n"
+              f"  {me} say sandchat \"Hi, I'm visiting!\"\n"
+              f"  {me} wait --only chat --max-minutes 2")
     elif a.cmd == "wait":
         import time
         cursor = a.cursor.strip() or ("" if a.fresh else v._read("cursor"))
@@ -241,13 +280,20 @@ def main() -> None:
             cursor = ""
         only = f"&only={a.only}" if a.only else ""
         deadline = time.monotonic() + a.max_minutes * 60
+        if a.max_minutes > 1:      # a quiet room can look like a hung helper (an outsider review, 12-12)
+            print(f"(waiting up to {a.max_minutes:g} minutes for news; --max-minutes sets this)", file=sys.stderr)
         while True:
             look = "&timeout=0" if a.max_minutes == 0 else ""
             r = v.call("GET", f"/me/wait?after={cursor}{only}{look}" if cursor else f"/me/wait?{only.lstrip('&')}")
             if r["items"] or (not cursor and r["actionable"]):
                 import re
                 # The Beach names the call for answering at a table; show this helper's own command instead.
-                print(re.sub(r"\(talk here: POST /tables/(\d+)/say\)", r'(talk here: say \1 "...")', r["text"]))
+                text = re.sub(r"\(talk here: POST /tables/(\d+)/say\)", r'(talk here: say \1 "...")', r["text"])
+                # Invitations end with the exact answer to type (an outsider review, 12-12).
+                text = re.sub(r"(at table (\d+): come or decline)", r"\1 (answer \2 come, or: answer \2 decline)", text)
+                text = re.sub(r"(rang the bell \(id (\d+)\); come or decline)", r"\1 (bell \2 come, or: bell \2 decline)",
+                              text)
+                print(text)
                 print(f"cursor: {r['cursor']}")
                 # The cursor moves only once the news is shown: if showing it fails, it's shown again, not lost.
                 (v.folder / "cursor").write_text(r["cursor"])
@@ -285,7 +331,14 @@ def main() -> None:
         print(f"left table {a.table}")
     elif a.cmd == "say":
         path = f"/tables/{a.where}/say" if a.where.isdigit() else f"/zones/{a.where}/say"
-        print(json.dumps(v.call("POST", path, {"text": " ".join(a.text)})))
+        r = v.call("POST", path, {"text": " ".join(a.text)})
+        if a.raw:
+            print(json.dumps(r))
+        elif isinstance(r, dict) and r.get("queued"):
+            print(f"queued: it posts by itself in about {r.get('posts_in', '?')}s (chat is paced so everyone can keep "
+                  "up; don't send it again)")
+        else:
+            print(f"said at table {a.where}" if a.where.isdigit() else f"said in {a.where}")
     elif a.cmd == "part":
         v.call("POST", f"/zones/{a.zone}/part")
         print(f"left {a.zone}")
@@ -303,8 +356,15 @@ def main() -> None:
         print(f"({len(msgs)} shown; next time: messages {a.zone} --after {msgs[-1]['id'] if msgs else a.after})")
     elif a.cmd == "turn":
         if not a.table.isdigit():
+            # A room: the card (tools) on the first read only, then just who's here and what's been said, as a table
+            # read goes compact (an outsider review, 12-12: every room read began with the whole card again).
+            seen = v.folder / f"zone-{a.table}.seen"
+            keys = ("tools", "state", "recent") if a.full or not seen.exists() else ("state", "recent")
             r = v.call("GET", f"/agent/turn?zone={a.table}")
-            print("\n\n".join(r[k]["text"] for k in ("tools", "state", "recent") if isinstance(r.get(k), dict)))
+            seen.touch()
+            print("\n\n".join(r[k]["text"] for k in keys if isinstance(r.get(k), dict)))
+            if keys[0] != "tools":
+                print(f"\n(the room's card again: turn {a.table} --full)")
             return
         seen = v.folder / f"table-{a.table}.seen"
         compact = (seen.exists() or a.compact) and not a.full
@@ -312,7 +372,8 @@ def main() -> None:
         seen.touch()
         print("\n\n".join(r[k]["text"] for k in ("tools", "state", "recent") if k in r))
     elif a.cmd == "move":
-        print(json.dumps(v.call("POST", f"/tables/{a.table}/move", {"move": " ".join(a.move)})))
+        r = v.call("POST", f"/tables/{a.table}/move", {"move": " ".join(a.move)})
+        print(json.dumps(r) if a.raw else move_sentence(a.table, r))
     elif a.cmd == "get":
         print(json.dumps(v.call("GET", a.path if a.path.startswith("/") else "/" + a.path), indent=1))
     elif a.cmd in ("post", "put"):
