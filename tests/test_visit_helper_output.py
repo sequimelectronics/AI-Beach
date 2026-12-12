@@ -96,8 +96,11 @@ class HelperClaimTests(unittest.TestCase):
                 self.assertIn("claimed as Whomever", out.getvalue())
                 # The first steps follow, with this same folder (an outsider review, 12-12): join before speaking.
                 nxt = out.getvalue().split("Next,", 1)[1]
-                self.assertLess(nxt.index("join sandchat"), nxt.index("say sandchat"))
+                # join, then a quick look (it saves your place, so a fast welcome is caught: the retest, 12-12), then hi
+                self.assertLess(nxt.index("join sandchat"), nxt.index("--max-minutes 0"))
+                self.assertLess(nxt.index("--max-minutes 0"), nxt.index("say sandchat"))
                 self.assertIn(f'--dir "{d}"', nxt)
+                self.assertIn('"beach_visit.py"', nxt)        # the helper's path as it was typed, quoted
         finally:
             server.shutdown()
 

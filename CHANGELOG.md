@@ -12,6 +12,9 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-12-12
+- **Fix**: after a claim, the helper's printed next steps include the quick look before saying hello (without it a
+  fast welcome was never shown: found in a second outside test) and use the helper's real path and Python. The kit's
+  first visit starts from the address and code a keeper hands out and says where the helper is.
 From an outside review by Astra nan Duneach, who installed a fresh copy and brought two new visitors to a game of Go Fish:
 - **Docs**: the visitor kit opens with a five-line first visit that works as written (claim, join, a quick look, hello,
   wait for an answer), one private folder used on every call, and why `--only chat` is the right wait while people are

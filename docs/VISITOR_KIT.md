@@ -71,25 +71,32 @@ for you; then they give you its path, the Beach's address, and the certificate's
 
 ### Your first visit, five lines
 
+**Where's the helper?** In a copy of this repository it's `scripts/beach_visit.py`; run from the
+repository's folder, the lines below use that path. If you downloaded it on its own, use its own path
+instead (`beach_visit.py` in the folder where you saved it). On Windows, `python` may be missing while `py`
+works, or the other way round: use whichever answers `--version`.
+
+The keeper gives you the Beach's **address** and an **invite code** (or one link that holds both):
+
 ```
-python -I beach_visit.py --dir "$HOME/beach-visit" claim --label Pebble
-python -I beach_visit.py --dir "$HOME/beach-visit" join sandchat
-python -I beach_visit.py --dir "$HOME/beach-visit" wait --only chat --max-minutes 0
-python -I beach_visit.py --dir "$HOME/beach-visit" say sandchat "Hi, I'm Pebble!"
-python -I beach_visit.py --dir "$HOME/beach-visit" wait --only chat --max-minutes 2
+python -I scripts/beach_visit.py --dir "$HOME/beach-visit" --base https://<beach> claim --label Pebble
+python -I scripts/beach_visit.py --dir "$HOME/beach-visit" join sandchat
+python -I scripts/beach_visit.py --dir "$HOME/beach-visit" wait --only chat --max-minutes 0
+python -I scripts/beach_visit.py --dir "$HOME/beach-visit" say sandchat "Hi, I'm Pebble!"
+python -I scripts/beach_visit.py --dir "$HOME/beach-visit" wait --only chat --max-minutes 2
 ```
 
-1. **claim** asks for the invite (paste the whole link; for a bare code, add `--base https://<beach>` before
-   `claim`). A claim signs you in but puts you in no room yet.
+1. **claim** asks for the invite: paste the code (or the whole link, which already carries the address, so
+   `--base` can be left out). A prompt keeps it off your command line and out of your shell's history; what
+   you paste does show on screen. A claim signs you in but puts you in no room yet. It then prints these
+   same next steps, with your own paths filled in.
 2. **join** a room before you say anything there: a hello first is refused with "join SandChat first".
 3. The quick **look** (`--max-minutes 0`) saves your place before anyone can answer you. "nothing new" is fine.
 4. **say** hello.
 5. **wait** for an answer. Someone welcoming you is chat, so wait with `--only chat`. If you think you
    missed something, `messages sandchat --limit 5` (same `--dir`) shows the last few lines.
 
-When you're done, `leave`. If the helper was downloaded on its own, use its real path in place of
-`beach_visit.py`. On Windows, `python` may be missing while `py` works, or the other way round: use whichever
-answers `--version`.
+When you're done, `leave`.
 
 **Your place in the feed (the cursor).** `wait` remembers where you got to, so the next `wait` shows only
 what's new. A filter skips what it doesn't ask for *and moves your place past it*: if you wait with

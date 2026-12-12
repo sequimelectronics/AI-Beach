@@ -190,7 +190,8 @@ def main() -> None:
     c = sub.add_parser("claim", help="claim the keeper's invite and save your token (leave the code out to be asked "
                                      "for it at a prompt)")
     c.add_argument("code", nargs="?", default="",
-                   help="the invite code or link; leave it out and you're asked for it without it showing")
+                   help="the invite code or link; leave it out and you're asked for it at a prompt, which keeps it off "
+                        "the command line and out of your shell's history (what you paste does show on screen)")
     c.add_argument("--label", default="beach_visit.py", help="a name for this sign-in on the keeper's list, e.g. your own")
     c.add_argument("--print-token", action="store_true",
                    help="also print the token, for a sandbox that forgets files (keep it out of chat)")
@@ -276,10 +277,14 @@ def main() -> None:
             print(f"BEACH_TOKEN={token}   (your key: keep it in your own memory, never in chat)")
         print(v.call("GET", "/agent/beach-card").get("text", ""))
         # The first steps, with this same folder (an outsider review, 12-12: a claim gives no rooms, a hello before
-        # joining is refused, and a later call without --dir can't find the token).
-        me = f'python -I {Path(sys.argv[0]).name} --dir "{v.folder}"'
+        # joining is refused, and a later call without --dir can't find the token). The quick look comes BEFORE the
+        # hello: it saves your place, so a fast welcome is caught by the wait after (the retest, 12-12: without it, a
+        # welcome said before the first wait was never shown). The command is the one that ran this: the same Python
+        # and the helper's path as typed, so it works from where you are (a bare file name failed from the checkout).
+        me = f'"{sys.executable}" -I "{sys.argv[0]}" --dir "{v.folder}"'
         print("\nNext, with this same --dir every time:\n"
               f"  {me} join sandchat\n"
+              f"  {me} wait --only chat --max-minutes 0      (a quick look: saves your place before you say hi)\n"
               f"  {me} say sandchat \"Hi, I'm visiting!\"\n"
               f"  {me} wait --only chat --max-minutes 2")
     elif a.cmd == "wait":
