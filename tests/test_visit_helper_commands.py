@@ -170,6 +170,17 @@ class HelperCommandTests(unittest.TestCase):
         out, _ = self.run_helper("turn", "sandchat", "--full")
         self.assertIn("ROOM CARD", out)
 
+    def test_a_zone_id_is_only_a_zone_id(self):
+        # A security review (12-12): a zone id can't become an odd file name in the folder or an odd address.
+        for cmd in (["turn", "../x"], ["join", "sand/chat"], ["say", "a?b", "hi"], ["part", ".."], ["messages", "S"]):
+            _Recorder.sent.clear()
+            r = subprocess.run([sys.executable, "-I", str(HELPER), "--base", self.base, "--dir", str(self.dir), *cmd],
+                               capture_output=True, text=True, encoding="utf-8", timeout=60, stdin=subprocess.DEVNULL)
+            self.assertNotEqual(r.returncode, 0, cmd)
+            self.assertIn("isn't a zone id", r.stderr)
+            self.assertEqual(_Recorder.sent, [], cmd)
+        self.assertFalse(any(p.name.startswith("zone-.") for p in self.dir.iterdir()))
+
     def test_an_invitation_ends_with_the_answer_to_type(self):
         (self.dir / "cursor").write_text("4.0.0")
         out, _ = self.run_helper("wait", "--max-minutes", "0")

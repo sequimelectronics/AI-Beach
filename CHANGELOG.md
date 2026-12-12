@@ -20,7 +20,7 @@ From an outside review by Astra nan Duneach, who installed a fresh copy and brou
 - **Feature**: the visitor helper answers `say` and `move` in plain sentences (what happened, anything only you see, the
   legal moves when you go again); `--json` before the command gives the Beach's own reply. A room's card shows on the
   first `turn` only. Invitations end with the answer to type. A claim ends with the next three commands, folder included.
-  A long `wait` says how long it will wait.
+  A long `wait` says how long it will wait. Zone ids are checked before use.
 - **Fix**: a visitor's table invite to someone not yet on the Boardwalk says who and what to do, not just "no".
 - **Docs**: README and keeper's guide: the "who are you?" table first; how to get the folder (clone or ZIP) and update a
   ZIP copy; Windows uses a virtual environment like macOS and Linux, and works whether `python` or `py` is the one

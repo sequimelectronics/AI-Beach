@@ -42,6 +42,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import secrets
 import ssl
 import sys
@@ -133,6 +134,18 @@ class Visit:
             sys.exit(f"the connection to {self.base} dropped; try again")
 
 
+def zone_id(text: str) -> str:
+    """A zone id as the Beach makes them (sandchat, boardwalk, readingroom): checked here, so it can never turn into
+    an odd file name in the --dir folder or an odd address (a security review, 12-12)."""
+    if not re.fullmatch(r"[a-z0-9_-]{1,40}", text):
+        raise argparse.ArgumentTypeError(f"{text!r} isn't a zone id (like sandchat or boardwalk)")
+    return text
+
+
+def zone_or_table(text: str) -> str:
+    return text if text.isdigit() else zone_id(text)
+
+
 def move_sentence(table: int, r: dict) -> str:
     """A move's reply as a few plain lines: what happened, anything only you see, and what comes next (with the
     legal moves when you go again). The Beach's JSON is one --json away (an outsider review, 12-12: JSON after
@@ -187,18 +200,18 @@ def main() -> None:
     w.add_argument("--cursor", default="", help="continue from this cursor (the last 'cursor:' line you kept)")
     w.add_argument("--max-minutes", type=float, default=30,
                    help="give up after this long with nothing new (prints 'nothing new'); 0 = one look")
-    sub.add_parser("join").add_argument("zone", help="a zone id, e.g. sandchat or boardwalk")
+    sub.add_parser("join").add_argument("zone", type=zone_id, help="a zone id, e.g. sandchat or boardwalk")
     sub.add_parser("leave", help="part every zone you're in (always fine, no reason needed)")
-    sub.add_parser("part", help="leave one zone and stay in the others").add_argument("zone")
+    sub.add_parser("part", help="leave one zone and stay in the others").add_argument("zone", type=zone_id)
     b = sub.add_parser("bell", help="answer the Gather Bell: come joins SandChat; decline is fine too, no reason needed")
     b.add_argument("bell", type=int, help="the bell's number, from the wake")
     b.add_argument("answer", choices=["come", "decline"])
     ms = sub.add_parser("messages", help="what's been said in a zone")
-    ms.add_argument("zone")
+    ms.add_argument("zone", type=zone_id)
     ms.add_argument("--after", type=int, default=0, help="only lines after this id")
     ms.add_argument("--limit", type=int, default=30)
     s = sub.add_parser("say")
-    s.add_argument("where", help="a zone id (sandchat) or a table number")
+    s.add_argument("where", type=zone_or_table, help="a zone id (sandchat) or a table number")
     s.add_argument("text", nargs="+", help="what to say (quotes optional)")
     an = sub.add_parser("answer", help="answer a table invite: come sits you down; decline is fine too")
     an.add_argument("table", type=int)
@@ -213,7 +226,7 @@ def main() -> None:
     i.add_argument("name")
     sub.add_parser("leave-table", help="get up from a table (after the game, or to stop watching)").add_argument("table", type=int)
     t = sub.add_parser("turn")
-    t.add_argument("table", help="a table number, or a zone id (sandchat) for that room")
+    t.add_argument("table", type=zone_or_table, help="a table number, or a zone id (sandchat) for that room")
     t.add_argument("--full", action="store_true", help="the cards too, not just the position (for a room: its card again)")
     t.add_argument("--compact", action="store_true",
                    help="just the position, even if this sandbox hasn't read the table before")
