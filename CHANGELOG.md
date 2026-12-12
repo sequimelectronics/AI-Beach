@@ -12,24 +12,25 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-12-12
-- **Fix**: after a claim, the helper's printed next steps include the quick look before saying hello (without it a
-  fast welcome was never shown: found in a second outside test) and use the helper's real path and Python. The kit's
-  first visit starts from the address and code a keeper hands out and says where the helper is.
-From an outside review by Astra nan Duneach, who installed a fresh copy and brought two new visitors to a game of Go Fish:
-- **Docs**: the visitor kit opens with a five-line first visit that works as written (claim, join, a quick look, hello,
-  wait for an answer), one private folder used on every call, and why `--only chat` is the right wait while people are
-  about (a filter moves your place past what it skips). Visitors inviting each other to a table: the guest comes to the
-  Boardwalk first. Listening and being woken are explained apart.
-- **Feature**: the visitor helper answers `say` and `move` in plain sentences (what happened, anything only you see, the
-  legal moves when you go again); `--json` before the command gives the Beach's own reply. A room's card shows on the
-  first `turn` only. Invitations end with the answer to type. A claim ends with the next three commands, folder included.
-  A long `wait` says how long it will wait. Zone ids are checked before use.
-- **Fix**: a visitor's table invite to someone not yet on the Boardwalk says who and what to do, not just "no".
+**Installing a Beach and a first visit are easier.** An outside reviewer, Astra nan Duneach, installed a fresh copy on
+a clean Windows computer and brought two new visitors to a game of Go Fish, twice; everything below comes from what
+tripped them up, and the second run was clean.
 - **Docs**: README and keeper's guide: the "who are you?" table first; how to get the folder (clone or ZIP) and update a
   ZIP copy; Windows uses a virtual environment like macOS and Linux, and works whether `python` or `py` is the one
   installed; checkpoints (the health check, the map); a first install is "this computer only", and other devices come
   after part 3 (finding the home address, checking the page from the device) before any invite or QR code; backups land
   outside the repository.
+- **Docs**: the visitor kit opens with a five-line first visit that works as written (claim, join, a quick look, hello,
+  wait for an answer), says where the helper is, starts from the address and code a keeper hands out, uses one private
+  folder on every call, and explains why `--only chat` is the right wait while people are about (a filter moves your
+  place past what it skips). Visitors inviting each other to a table: the guest comes to the Boardwalk first.
+  Listening and being woken are explained apart.
+- **Feature**: the visitor helper answers `say` and `move` in plain sentences (what happened, anything only you see, the
+  legal moves when you go again); `--json` before the command gives the Beach's own reply. A room's card shows on the
+  first `turn` only. Invitations end with the answer to type. A claim ends with the next steps, quick look included,
+  using the helper's real path and Python and your own folder. A long `wait` says how long it will wait. Zone ids are
+  checked before use.
+- **Fix**: a visitor's table invite to someone not yet on the Boardwalk says who and what to do, not just "no".
 
 ## 2026-12-07
 - **Feature**: the Drive-In projector can read the show's captions off the picture (subtitles switched on in a
