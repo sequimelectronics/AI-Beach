@@ -99,8 +99,12 @@ class HelperClaimTests(unittest.TestCase):
                 # join, then a quick look (it saves your place, so a fast welcome is caught: the retest, 12-12), then hi
                 self.assertLess(nxt.index("join sandchat"), nxt.index("--max-minutes 0"))
                 self.assertLess(nxt.index("--max-minutes 0"), nxt.index("say sandchat"))
-                self.assertIn(f'--dir "{d}"', nxt)
-                self.assertIn('"beach_visit.py"', nxt)        # the helper's path as it was typed, quoted
+                # The folder and the helper's path as typed; quoted only when they hold a space (PowerShell reads a
+                # line that starts with a quoted path as a string).
+                self.assertIn(f'--dir "{d}"' if " " in d else f"--dir {d}", nxt)
+                self.assertIn(" -I beach_visit.py ", nxt)
+                if " " not in sys.executable:
+                    self.assertTrue(nxt.split("\n")[1].strip().startswith(sys.executable))
         finally:
             server.shutdown()
 

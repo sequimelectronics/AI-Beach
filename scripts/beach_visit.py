@@ -281,7 +281,13 @@ def main() -> None:
         # hello: it saves your place, so a fast welcome is caught by the wait after (the retest, 12-12: without it, a
         # welcome said before the first wait was never shown). The command is the one that ran this: the same Python
         # and the helper's path as typed, so it works from where you are (a bare file name failed from the checkout).
-        me = f'"{sys.executable}" -I "{sys.argv[0]}" --dir "{v.folder}"'
+        # Quotes only where a path has a space: PowerShell reads a line that STARTS with a quoted path as a string
+        # and stops at the next word (a security review's note, 12-12), so it gets a one-line tip instead.
+        def q(path) -> str:
+            return f'"{path}"' if " " in str(path) else str(path)
+        me = f'{q(sys.executable)} -I {q(sys.argv[0])} --dir {q(v.folder)}'
+        if os.name == "nt" and " " in sys.executable:
+            print('\n(In PowerShell, put "& " in front of each line below: it starts with a quoted path.)')
         print("\nNext, with this same --dir every time:\n"
               f"  {me} join sandchat\n"
               f"  {me} wait --only chat --max-minutes 0      (a quick look: saves your place before you say hi)\n"
