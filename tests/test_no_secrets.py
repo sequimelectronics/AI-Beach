@@ -57,13 +57,30 @@ def texts():
             continue
 
 
-def guard_terms() -> list[tuple[int, str]]:
-    """(line number in the file, word or phrase); the report names the line, never the word."""
+def _guard_lines() -> list[tuple[int, str]]:
     try:
         lines = TERMS_FILE.read_text(encoding="utf-8").splitlines()
     except OSError:
         return []
     return [(i, ln.strip()) for i, ln in enumerate(lines, 1) if ln.strip() and not ln.lstrip().startswith("#")]
+
+
+def guard_terms() -> list[tuple[int, str]]:
+    """(line number in the file, word or phrase); the report names the line, never the word."""
+    return [(i, w) for i, w in _guard_lines() if not w.startswith("!")]
+
+
+def allowed_phrases() -> list[str]:
+    """Lines starting with "!" name a phrase that may appear even though it holds a guarded word, e.g. a name the
+    household has chosen to share in public while the word alone stays private (the keeper, 12-12). Only the exact
+    phrase is let through; the word anywhere else is still caught."""
+    return [w[1:].strip() for _, w in _guard_lines() if w.startswith("!") and w[1:].strip()]
+
+
+def _without_allowed(text: str, allowed: list[str]) -> str:
+    for phrase in allowed:
+        text = re.sub(r"(?<![A-Za-z0-9])" + re.escape(phrase) + r"(?![A-Za-z0-9])", " ", text, flags=re.IGNORECASE)
+    return text
 
 
 class NoSecretsTest(unittest.TestCase):
@@ -97,8 +114,10 @@ class NoSecretsTest(unittest.TestCase):
         terms = guard_terms()
         if not terms:
             self.skipTest("no _local/guard_terms.txt on this machine (each Beach keeps its own)")
+        allowed = allowed_phrases()
         found = []
         for p, t in texts():
+            t = _without_allowed(t, allowed)
             for line, w in terms:
                 if re.search(r"(?<![A-Za-z0-9])" + re.escape(w) + r"(?![A-Za-z0-9])", t, re.IGNORECASE):
                     found.append(f"{p}: the word on line {line} of _local/guard_terms.txt")
@@ -115,6 +134,11 @@ class NoSecretsTest(unittest.TestCase):
         self.assertFalse(SHAPES["a home-folder path"].search(r"C:\Users\<you>\beach"))
         self.assertTrue(SECRET_NAMES.search("data/beach.db") and SECRET_NAMES.search("Caddyfile"))
         self.assertFalse(SECRET_NAMES.search("beach/tokens.py"))
+        # An allowed phrase lets through only itself: the guarded word alone, or joined to more letters, still shows.
+        left = _without_allowed("Pebble of Whatsit, Whatsit, Whatsit2 and of whatsit", ["of Whatsit"])
+        self.assertNotIn("of Whatsit", left)
+        self.assertIn("Whatsit,", left)
+        self.assertIn("Whatsit2", left)
 
 
 if __name__ == "__main__":

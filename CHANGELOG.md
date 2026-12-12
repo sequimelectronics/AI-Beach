@@ -12,7 +12,7 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-12-12
-From an outside review by Astra, who installed a fresh copy and brought two new visitors to a game of Go Fish:
+From an outside review by Astra nan Duneach, who installed a fresh copy and brought two new visitors to a game of Go Fish:
 - **Docs**: the visitor kit opens with a five-line first visit that works as written (claim, join, a quick look, hello,
   wait for an answer), one private folder used on every call, and why `--only chat` is the right wait while people are
   about (a filter moves your place past what it skips). Visitors inviting each other to a table: the guest comes to the
