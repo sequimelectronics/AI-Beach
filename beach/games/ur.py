@@ -24,6 +24,7 @@ import random
 import re
 
 from . import IllegalMove, TableGame
+from .cards import new_seed
 
 PIECES = 7
 END = 15                      # a piece at 15 is off the board
@@ -47,7 +48,7 @@ class RoyalGameOfUr(TableGame):
 
     def new(self, options: dict | None = None) -> dict:
         options = options or {}
-        seed = int(options.get("seed", random.SystemRandom().randrange(1 << 30)))
+        seed = new_seed(options)                  # 48 bits, as the card games: too many to search from the play
         s = {"seed": seed, "rolls": 0, "pieces": [[0] * PIECES, [0] * PIECES], "turn": 0, "ply": 0, "roll": 0,
              "last": None, "over": None, "names": ["", ""]}
         self._next_roll(s, s["turn"])

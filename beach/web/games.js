@@ -549,6 +549,9 @@
 
   // ------------------------------------------------------------------ Sea Battle
 
+  // For text placed inside an SVG string (a label carries a player's name; names can't hold these today).
+  const svgText = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
   const SEA_PICK = { key: '', square: null }     // the square tapped but not yet called: a tap is never a shot by itself
 
   function seaGrid (p, sea, opts) {
@@ -558,7 +561,7 @@
     const name = (c, r) => p.cols[c] + (r + 1)
     const boatAt = {}
     for (const b of (sea.boats || [])) for (const c of b.cells) boatAt[c] = b.name
-    let out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + W + '" class="sea-grid" role="img" aria-label="' + opts.label + '">' +
+    let out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + W + '" class="sea-grid" role="img" aria-label="' + svgText(opts.label) + '">' +
       '<rect width="100%" height="100%" rx="8" fill="#e8f1f4"/>'
     for (let c = 0; c < n; c++) out += '<text x="' + (M + S * c + S / 2) + '" y="20" text-anchor="middle" font-size="14" fill="#1d2b36">' + p.cols[c] + '</text>'
     for (let r = 0; r < n; r++) {

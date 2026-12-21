@@ -21,6 +21,7 @@ import random
 import re
 
 from . import IllegalMove, TableGame
+from .cards import new_seed
 
 SIZE = 8
 COLS = "ABCDEFGH"
@@ -70,7 +71,7 @@ class SeaBattle(TableGame):
 
     def new(self, options: dict | None = None) -> dict:
         options = options or {}
-        seed = int(options.get("seed", random.SystemRandom().randrange(1 << 30)))
+        seed = new_seed(options)                  # 48 bits, as the card games: too many to search from the play
         rng = random.Random(seed)
         return {"seed": seed, "shuffles": 0, "fleets": [place(rng), place(rng)], "shots": [[], []], "turn": 0, "ply": 0,
                 "last": None, "last_sea": None, "over": None, "names": ["", ""]}
