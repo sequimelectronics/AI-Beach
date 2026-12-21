@@ -59,6 +59,8 @@ export function normalize(raw: unknown): Config | string {
   // sign-in hash to that host, before any check runs (Pharos, 10-20). A POSIX path has a single leading slash.
   if (visitFolder.startsWith('//')) return 'gather-bell.json: "visitFolder" must be on this computer, not a network share'
   if (visitFolder.split('/').includes('..')) return 'gather-bell.json: "visitFolder" may not contain ".."'
+  // It is quoted into the helper line the wake shows (--dir "..."): no quote and nothing below a space (Pharos).
+  if (/["\x00-\x1f\x7f]/.test(visitFolder)) return 'gather-bell.json: "visitFolder" may not contain a double quote or control characters'
   const num = (v: unknown, d: number, lo: number, hi: number) =>
     typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d
   const name = typeof r.name === 'string' && r.name.trim() ? r.name.trim().slice(0, 60) : DEFAULTS.name
@@ -206,7 +208,7 @@ function noteError($: any, msg: string) {
 export const RECORD_EVERY_S = 300
 // Which build of this file is running: bumped with every change, shown in the log line and the record, so a reload
 // is SEEN (a new build appears) rather than inferred, and a surviving older copy shows up as a second build (Pharos).
-export const BUILD = '0.3.0'
+export const BUILD = '0.3.1'
 
 
 export function recordPath(home: string, sessionId: string): string | null {

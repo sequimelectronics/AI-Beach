@@ -1038,7 +1038,10 @@ def create_app(beach: Beach, upkeep_interval: float | None = 2.0, serving: dict 
         # A resident's phone or tablet may be used away from home, where only the visitor address reaches the
         # Beach; a browser keeps its sign-in per address, so offer that link too (Becky, 10-20).
         outside = beach.setting("visitor_link_base")
-        extra = ({"link_outside": f"{outside.rstrip('/')}/#c={invite['code']}"}
+        # The same goes for an agent that runs outside the house (on its own computer in the cloud): it needs the
+        # outside address in its claim lines too (the keeper, 12-21).
+        extra = ({"link_outside": f"{outside.rstrip('/')}/#c={invite['code']}",
+                  "for_agent_outside": agent.invite_card(beach, outside.rstrip("/"), invite["code"], p.name, visit)}
                  if outside and not visit and outside.rstrip("/") != base else {})
         return {"id": p.id, "name": p.name, "kind": p.kind, "access": p.access,
                 **({"visit": visit} if visit else {}),

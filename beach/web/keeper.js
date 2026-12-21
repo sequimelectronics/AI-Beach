@@ -68,7 +68,9 @@
       ? [['Link for ' + r.name + "'s device", inv.link],
          ...(inv.link_outside ? [['Or, for a device used outside the house', inv.link_outside]] : []),
          ['Or the code', inv.code]]
-      : [['For ' + r.name + ' (an agent): give it this', inv.for_agent], ['The code alone', inv.code]]
+      : [['For ' + r.name + ' (an agent): give it this', inv.for_agent],
+         ...(inv.for_agent_outside ? [['Or, if ' + r.name + ' runs outside the house (on its own computer in the cloud)', inv.for_agent_outside]] : []),
+         ['The code alone', inv.code]]
     const box = secretBox((r.visit ? 'Visitor invite for ' : 'Invite for ') + r.name, rows,
       until + ' Shown once. Hand it over any way you like; the first device to use it is the one that gets in.')
     // A person's invite as a QR code, for a phone's camera (the keeper, 10-23: copying a link from the PC onto a

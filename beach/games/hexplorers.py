@@ -737,7 +737,7 @@ class Hexplorers(TableGame):
                 "credit": "Hexplorers is made by @_a9lim and @treetowntree"}
 
     def resign(self, state: dict, seat: int) -> tuple[dict, dict | None]:
-        s = json.loads(json.dumps(state))
+        s = self._named(json.loads(json.dumps(state)))   # names first: before any move they aren't filled in yet
         # It tells its own ending: with no winner, the table's result line would otherwise call it "a draw".
         s["over"] = {"winner": None, "reason": f"seat {seat + 1} stopped the game",
                      "text": f"{self._name_of(s['g'], seat)} stopped the game"}

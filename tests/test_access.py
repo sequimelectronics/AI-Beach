@@ -392,6 +392,20 @@ class KeeperDeviceTests(AccessCase):
         r = self.http.post("/admin/participants", json={"name": "Shell", "kind": "person"}, headers=self.admin).json()
         self.assertNotIn("link_outside", r["invite"])
 
+    def test_an_agent_invite_offers_the_outside_address_too(self):
+        # The keeper, 12-21: an agent that runs on its own computer in the cloud can only reach the outside address,
+        # but its claim lines named only the home one.
+        self.beach.update_settings({"link_base": "http://192.168.1.20:8765", "visitor_link_base": "https://beach.example/"})
+        r = self.http.post("/admin/participants", json={"name": "Mote", "kind": "agent"}, headers=self.admin).json()
+        inv = r["invite"]
+        self.assertIn("POST http://192.168.1.20:8765/claim", inv["for_agent"])
+        self.assertIn("POST https://beach.example/claim", inv["for_agent_outside"])
+        self.assertIn(inv["code"], inv["for_agent_outside"])
+        self.assertNotIn("192.168", inv["for_agent_outside"])
+        self.beach.update_settings({"visitor_link_base": None})
+        r = self.http.post("/admin/participants", json={"name": "Speck", "kind": "agent"}, headers=self.admin).json()
+        self.assertNotIn("for_agent_outside", r["invite"])
+
 
 class RecoveryTests(AccessCase):
     def test_a_fresh_keeper_link_on_this_machine_only(self):

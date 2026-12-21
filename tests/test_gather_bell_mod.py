@@ -150,6 +150,9 @@ class GatherBellModTests(unittest.TestCase):
         # Never a network share: opening one on Windows sends the user's sign-in hash to that host (Pharos).
         for unc in ("//host/share/visit", "\\\\host\\share\\visit", "\\\\?\\D:\\visit"):
             self.assertIn("network share", self.js("m.normalize({visitFolder: f})", f=unc), unc)
+        # It's quoted into the helper line a wake shows (--dir "..."): no double quote, nothing below a space (Pharos).
+        for bad in ('D:/visits/be"ach', "D:/visits/be\nach", "D:/visits/be\x07ach"):
+            self.assertIn("double quote or control", self.js("m.normalize({visitFolder: f})", f=bad), repr(bad))
 
     def test_the_build_matches_the_manifest_version(self):
         # Bosun, 11-01: 0.2.8's manifest went out with BUILD still '0.2.7', so every updated record would have said

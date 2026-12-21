@@ -129,10 +129,18 @@ class GuardTests(unittest.TestCase):
 
     def test_a_stopped_game_says_who_stopped_it_not_a_draw(self):
         g = hx.Hexplorers()
-        s = {"g": self._table(), "humans": 2}            # (no engine needed: stopping only marks the game over)
+        s = {"g": self._table(), "humans": 2, "bots": 1, "names": ["Sandy", "Pebble"]}   # (no engine needed)
         _, over = g.resign(s, 0)
         self.assertEqual(over["text"], "Sandy stopped the game")
         self.assertIsNone(over["winner"])
+
+    def test_a_game_stopped_before_any_move_still_names_the_player(self):
+        # 11-28: stopped before the first move, it said "Seat 1 stopped the game": the names weren't filled in yet.
+        g = hx.Hexplorers()
+        table = self._table()
+        del table["_names"]
+        _, over = g.resign({"g": table, "humans": 2, "bots": 1, "names": ["Sandy", "Pebble"]}, 1)
+        self.assertEqual(over["text"], "Pebble stopped the game")
 
     def test_the_costs_are_on_the_card_and_the_board(self):
         # The keeper, 11-25: the 2D board didn't show what a city costs; the card and the board share one line.

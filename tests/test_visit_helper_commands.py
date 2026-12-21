@@ -172,7 +172,9 @@ class HelperCommandTests(unittest.TestCase):
 
     def test_a_zone_id_is_only_a_zone_id(self):
         # A security review (12-12): a zone id can't become an odd file name in the folder or an odd address.
-        for cmd in (["turn", "../x"], ["join", "sand/chat"], ["say", "a?b", "hi"], ["part", ".."], ["messages", "S"]):
+        # A table number is plain digits: "\u00b2" (a superscript two) passes str.isdigit but is neither (a security review).
+        for cmd in (["turn", "../x"], ["join", "sand/chat"], ["say", "a?b", "hi"], ["part", ".."], ["messages", "S"],
+                    ["say", "\u00b2", "hi"], ["turn", "\u00b2"]):
             _Recorder.sent.clear()
             r = subprocess.run([sys.executable, "-I", str(HELPER), "--base", self.base, "--dir", str(self.dir), *cmd],
                                capture_output=True, text=True, encoding="utf-8", timeout=60, stdin=subprocess.DEVNULL)

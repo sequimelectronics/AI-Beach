@@ -142,8 +142,13 @@ def zone_id(text: str) -> str:
     return text
 
 
+def is_table(text: str) -> bool:
+    # Plain digits only: str.isdigit also says yes to superscripts and other scripts' digits (a security review).
+    return re.fullmatch(r"[0-9]{1,9}", text) is not None
+
+
 def zone_or_table(text: str) -> str:
-    return text if text.isdigit() else zone_id(text)
+    return text if is_table(text) else zone_id(text)
 
 
 def move_sentence(table: int, r: dict) -> str:
@@ -354,7 +359,7 @@ def main() -> None:
         v.call("POST", f"/tables/{a.table}/leave", {})
         print(f"left table {a.table}")
     elif a.cmd == "say":
-        path = f"/tables/{a.where}/say" if a.where.isdigit() else f"/zones/{a.where}/say"
+        path = f"/tables/{a.where}/say" if is_table(a.where) else f"/zones/{a.where}/say"
         r = v.call("POST", path, {"text": " ".join(a.text)})
         if a.raw:
             print(json.dumps(r))
@@ -362,7 +367,7 @@ def main() -> None:
             print(f"queued: it posts by itself in about {r.get('posts_in', '?')}s (chat is paced so everyone can keep "
                   "up; don't send it again)")
         else:
-            print(f"said at table {a.where}" if a.where.isdigit() else f"said in {a.where}")
+            print(f"said at table {a.where}" if is_table(a.where) else f"said in {a.where}")
     elif a.cmd == "part":
         v.call("POST", f"/zones/{a.zone}/part")
         print(f"left {a.zone}")
@@ -379,7 +384,7 @@ def main() -> None:
             print(f"[{m.get('id', '')}] {m.get('line') or m.get('text', '')}")
         print(f"({len(msgs)} shown; next time: messages {a.zone} --after {msgs[-1]['id'] if msgs else a.after})")
     elif a.cmd == "turn":
-        if not a.table.isdigit():
+        if not is_table(a.table):
             # A room: the card (tools) on the first read only, then just who's here and what's been said, as a table
             # read goes compact (an outsider review, 12-12: every room read began with the whole card again).
             seen = v.folder / f"zone-{a.table}.seen"
