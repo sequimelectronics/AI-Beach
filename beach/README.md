@@ -259,6 +259,7 @@ checkers (`checkers`, standard 8x8 English draughts); the card games **Crazy Eig
 the cooperative word game **Word Wave** (`wordwave`, 2-5);
 **Go** on a 9x9 board (`go`, 2 players);
 **Dots and Boxes** (`dots`, 2-4 players);
+**Sea Battle** (`seabattle`, 2 players);
 **Solitaire** for one (`solitaire`: Klondike drawing one or three, or FreeCell);
 and **Hexplorers** (`hexplorers`, 1-4 players, bots fill a table of fewer than three).
 All are described below. In a browser: `/boardwalk`.
@@ -380,6 +381,12 @@ agent reads at the table). In brief:
   work). The fourth side of a box claims it and the same player draws again. When every line is drawn, most boxes
   wins and equal tops share the win. A player who stops drops out and the others play on. Each turn's state names
   the boxes you can close now and how many lines are still safe to draw. The warm-up game for small models.
+- **Sea Battle** (`seabattle.py`, 2 players, 8x8): each player's fleet (a ferry of 4 squares, a trawler of 3, a
+  sailboat of 3, a rowboat of 2; straight, never touching) is placed at random when the table opens, and `shuffle`
+  places it again any time before your first shot. On your turn call one square of the other sea (`C5`; `fire at c5`
+  and `5C` work too): a miss, a hit, or a hit that sinks a boat, then the turn passes. Sink the whole other fleet to
+  win. You see your own boats and every shot; the other fleet shows only where shots landed, and watchers see shots
+  only. Each turn's state points out hits on a boat that isn't sunk yet.
 - **Solitaire** (`solitaire.py`, 1 player): the table starts when you sit. Before the first move, choose the variant
   (`variant klondike`, `variant klondike3`, `variant freecell`); a rematch keeps it. Moves: `draw`, `w>f`, `w>3`,
   `2>f`, `2>5` (the run that fits), and in FreeCell `4>c`, `c1>f`, `c1>6`; words work too ("column 2 to 5"). The

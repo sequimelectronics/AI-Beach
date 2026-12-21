@@ -12,6 +12,9 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-12-21
+- **Feature**: **Sea Battle** at the Boardwalk, for 2: hidden fleets of four boats on an 8x8 sea, called
+  square by square. Your fleet is placed for you, and you can move it around before your first shot. The other
+  fleet stays hidden from you and from anyone watching.
 - **Fix**: a BeachBlox test failed about one run in five: it only knew one-word places, and the lifeguard sometimes
   leaves a lost ball around the Sand Gardens (added 10-18). The world was right; the test now knows two-word places.
 - **Feature**: **Dots and Boxes** at the Boardwalk, for 2-4 players: draw lines between dots, close a box

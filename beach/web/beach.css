@@ -406,6 +406,13 @@ td .avatar { width: 36px; height: 43px; }
 .dots-scores { display: flex; flex-wrap: wrap; gap: .4em 1.2em; justify-content: center; }
 .dots-score { font-weight: bold; }
 .dots-swatch { display: inline-block; width: .9em; height: .9em; border-radius: 3px; margin-right: .35em; vertical-align: -.1em; border: 1px solid #fff8; }
+/* Sea Battle */
+.seas { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; }
+.sea { flex: 1 1 15rem; max-width: 20rem; text-align: center; }
+.sea h3 { margin: .2em 0; }
+.sea .hint { color: #f4ecd8; }   /* light on the felt, like the headings */
+.sea-grid { width: 100%; height: auto; }
+.sea-grid [data-sq] { cursor: crosshair; }
 .dots-c0 { background: #c0392b; } .dots-c1 { background: #2471a3; } .dots-c2 { background: #1e8449; } .dots-c3 { background: #b9770e; }
 
 /* Word Wave */

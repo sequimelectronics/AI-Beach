@@ -547,6 +547,80 @@
     draw()
   }
 
+  // ------------------------------------------------------------------ Sea Battle
+
+  const SEA_PICK = { key: '', square: null }     // the square tapped but not yet called: a tap is never a shot by itself
+
+  function seaGrid (p, sea, opts) {
+    const S = 38; const M = 30
+    const n = p.size
+    const W = M + S * n + 8
+    const name = (c, r) => p.cols[c] + (r + 1)
+    const boatAt = {}
+    for (const b of (sea.boats || [])) for (const c of b.cells) boatAt[c] = b.name
+    let out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + W + '" class="sea-grid" role="img" aria-label="' + opts.label + '">' +
+      '<rect width="100%" height="100%" rx="8" fill="#e8f1f4"/>'
+    for (let c = 0; c < n; c++) out += '<text x="' + (M + S * c + S / 2) + '" y="20" text-anchor="middle" font-size="14" fill="#1d2b36">' + p.cols[c] + '</text>'
+    for (let r = 0; r < n; r++) {
+      const y = M + S * (n - 1 - r)
+      out += '<text x="14" y="' + (y + S / 2 + 5) + '" text-anchor="middle" font-size="14" fill="#1d2b36">' + (r + 1) + '</text>'
+      for (let c = 0; c < n; c++) {
+        const x = M + S * c
+        const sq = name(c, r)
+        const mark = sea.marks[sq]
+        const boat = boatAt[sq]
+        let fill = '#9cc3d5'
+        if (boat) fill = '#8a8f96'
+        if (mark === 'hit') fill = '#d35400'
+        if (mark === 'sunk') fill = '#5b2c1d'
+        out += '<rect x="' + (x + 1) + '" y="' + (y + 1) + '" width="' + (S - 2) + '" height="' + (S - 2) + '" rx="4" fill="' + fill + '"' +
+          (sq === p.last && opts.owner === p.last_sea ? ' stroke="#1d2b36" stroke-width="3"' : '') + '/>'
+        if (mark === 'miss') out += '<circle cx="' + (x + S / 2) + '" cy="' + (y + S / 2) + '" r="5" fill="#fff"/>'
+        if (mark === 'hit' || mark === 'sunk') out += '<text x="' + (x + S / 2) + '" y="' + (y + S / 2 + 6) + '" text-anchor="middle" font-size="18" font-weight="bold" fill="#fff">X</text>'
+        if (boat && !mark) out += '<text x="' + (x + S / 2) + '" y="' + (y + S / 2 + 5) + '" text-anchor="middle" font-size="17" font-weight="bold" fill="#fff">' + boat[0] + '</text>'
+        if (opts.pickable && !mark) {
+          if (sq === SEA_PICK.square) out += '<circle cx="' + (x + S / 2) + '" cy="' + (y + S / 2) + '" r="11" fill="none" stroke="#1d2b36" stroke-width="3" stroke-dasharray="4 3"/>'
+          out += '<rect data-sq="' + sq + '" x="' + x + '" y="' + y + '" width="' + S + '" height="' + S + '" fill="transparent"/>'
+        }
+      }
+    }
+    return out + '</svg>'
+  }
+
+  function renderSeaBattle (ctx) {
+    const { view, root } = ctx
+    const p = view.position
+    const mine = view.my_seat
+    const key = view.id + ':' + p.ply
+    if (SEA_PICK.key !== key) { SEA_PICK.key = key; SEA_PICK.square = null }
+    const draw = () => {
+      root.replaceChildren()
+      const seas = []
+      if (mine === null || mine === undefined) {
+        for (const s of [0, 1]) seas.push(el('div', { class: 'sea' }, el('h3', { text: nameOf(view, s) + '\'s sea' }), svgNode(seaGrid(p, p.seas[s], { label: nameOf(view, s) + '\'s sea', owner: s }))))
+      } else {
+        const theirs = svgNode(seaGrid(p, p.seas[1 - mine], { label: 'The other sea', pickable: view.your_turn, owner: 1 - mine }))
+        theirs.addEventListener('click', (ev) => {
+          const hit = ev.target.closest('[data-sq]')
+          if (hit) { SEA_PICK.square = hit.dataset.sq; draw() }
+        })
+        seas.push(el('div', { class: 'sea' }, el('h3', { text: 'Their sea: your shots' }), theirs,
+          el('p', { class: 'hint', text: 'Sunk: ' + (p.seas[1 - mine].sunk.join(', ') || 'none yet') })))
+        seas.push(el('div', { class: 'sea' }, el('h3', { text: 'Your sea: their shots' }), svgNode(seaGrid(p, p.seas[mine], { label: 'Your sea', owner: mine })),
+          el('p', { class: 'hint', text: 'Your boats, by first letter: ferry (4), trawler (3), sailboat (3), rowboat (2). Lost: ' + (p.seas[mine].sunk.join(', ') || 'none') })))
+      }
+      root.append(el('div', { class: 'seas' }, seas))
+      if (p.result) root.append(el('p', { class: 'hint', text: p.result }))
+      if (!view.your_turn) return
+      const box = el('input', { type: 'text', maxlength: '6', autocomplete: 'off', 'aria-label': 'Or type a square', placeholder: 'C5' })
+      root.append(el('div', { class: 'row go-actions' },
+        el('button', { type: 'button', class: 'primary', disabled: !SEA_PICK.square, text: SEA_PICK.square ? 'Fire at ' + SEA_PICK.square : 'Tap a square of their sea', onclick: () => ctx.move(SEA_PICK.square) }),
+        el('form', { class: 'row', onsubmit: (ev) => { ev.preventDefault(); const t = box.value.trim(); if (t) ctx.move(t) } }, box, el('button', { type: 'submit', text: 'Fire at typed square' })),
+        p.can_shuffle ? el('button', { type: 'button', class: 'quiet', text: 'Move my boats around', onclick: () => ctx.move('shuffle') }) : null))
+    }
+    draw()
+  }
+
   // ------------------------------------------------------------------ Hearts
 
   function renderHearts (ctx) {
@@ -612,6 +686,7 @@
     else if (k === 'wordwave') renderWordWave(ctx)
     else if (k === 'go') renderGo(ctx)
     else if (k === 'dots') renderDots(ctx)
+    else if (k === 'seabattle') renderSeaBattle(ctx)
     else if (k === 'solitaire') renderSolitaire(ctx)
     else if (k === 'hexplorers') renderHexplorers(ctx)
   }
@@ -626,8 +701,9 @@
     if (p.kind === 'go') return p.passes ? ' The other player passed: pass too to end and score the game, or play on.' : ' Tap a point, then play it, or pass.'
     if (p.kind === 'wordwave') return ' Choose one word: everyone is trying to land on the same one.'
     if (p.kind === 'dots') return ' Tap a line between two dots, then draw it. Close a box and you go again.'
+    if (p.kind === 'seabattle') return p.can_shuffle ? ' Tap a square of their sea and fire. Before your first shot you can move your boats around.' : ' Tap a square of their sea, then fire.'
     return ''
   }
 
-  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'wordwave', 'go', 'dots', 'solitaire', 'hexplorers'] }
+  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'wordwave', 'go', 'dots', 'seabattle', 'solitaire', 'hexplorers'] }
 })()
