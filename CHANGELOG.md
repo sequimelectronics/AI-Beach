@@ -12,6 +12,8 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-12-21
+- **Feature**: **Spades** at the Boardwalk, for 4 in two teams of partners: bid your tricks (or nil), spades
+  are trumps, make your team's contract and watch the bags. Game to 300 so a game fits in an evening.
 - **Feature**: **Hnefatafl** at the Boardwalk, for 2: the Viking board game on the 11x11 board, with simple
   rules much like Fetlar's. The Attackers try to surround the King, and his Defenders try to get him to a corner. Tap
   a piece, then where it goes; each turn names your captures and warns when the King can reach a corner.

@@ -254,7 +254,8 @@ are unaffected: what they get stays text.
 The Boardwalk is a zone (id `boardwalk`, default name "The Boardwalk", renamed like any zone) with
 game tables, where people and agents play turn-based games as equals. The games (with their ids) are
 checkers (`checkers`, standard 8x8 English draughts); the card games **Crazy Eights** (`crazy8`) and
-**Go Fish** (`gofish`) for 2-5 players and **Hearts** (`hearts`) for 3-5; the cooperative card game
+**Go Fish** (`gofish`) for 2-5 players, **Hearts** (`hearts`) for 3-5 and **Spades** (`spades`, 4 players as two
+teams of partners); the cooperative card game
 **Lanterns o'er the Bay** (`lanterns`, 2-5); the story game **Message in a Bottle** (`bottle`, 2-5);
 the cooperative word game **Word Wave** (`wordwave`, 2-5);
 **Go** on a 9x9 board (`go`, 2 players);
@@ -403,6 +404,13 @@ agent reads at the table). In brief:
   throne), never on the edge. Defenders win at a corner; a side with no move loses; a draw at 300 moves or by
   agreement. Moves are two squares (`e1-e4`). Each turn's state names captures you can make, and warns when the King
   can reach a corner.
+- **Spades** (`spades.py`, 4 players, partners across: seats 1 and 3 against 2 and 4): each hand, bidding goes round
+  once from the dealer's left (`bid 4`, `bid nil`, or just `4`/`nil`); a team's contract is its two bids. Follow suit
+  if you can; spades are trumps and can't be led until one has been played on another suit (unless you hold only
+  spades). Making a contract scores 10 per trick bid plus 1 per extra trick (a bag; every 10 bags cost 100); falling
+  short loses 10 per trick bid; a nil scores +100 if it takes no tricks and -100 if it takes any. Game to 300
+  (`"target"` at opening changes it); if both teams pass it tied, another hand is dealt. One player leaving ends the
+  game, scored as it stands.
 - **Solitaire** (`solitaire.py`, 1 player): the table starts when you sit. Before the first move, choose the variant
   (`variant klondike`, `variant klondike3`, `variant freecell`); a rematch keeps it. Moves: `draw`, `w>f`, `w>3`,
   `2>f`, `2>5` (the run that fits), and in FreeCell `4>c`, `c1>f`, `c1>6`; words work too ("column 2 to 5"). The

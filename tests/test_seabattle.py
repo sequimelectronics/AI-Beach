@@ -114,7 +114,7 @@ class SeaRules(unittest.TestCase):
         kinds = re.search(r"KINDS: \[([^\]]*)\]", (ROOT / "beach" / "web" / "games.js").read_text(encoding="utf-8")).group(1)
         for gid, g in GAMES.items():
             if g.id in kinds and gid != "hexplorers":                # Hexplorers' view needs its engine
-                s = g.new({"seed": 1}) if gid == "solitaire" else g.new({"players": 2, "seed": 1})
+                s = g.new({"seed": 1}) if gid == "solitaire" else g.new({"players": max(2, getattr(g, "min_seats", 2)), "seed": 1})
                 self.assertIn("out", g.view(s, 0), gid)
 
     def test_card(self):

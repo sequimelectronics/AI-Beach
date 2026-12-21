@@ -69,14 +69,15 @@
   // Pick a game, then how many players (only the counts it allows), then, for Hexplorers, its rules.
   const CATEGORIES = [
     { name: 'Board games', games: ['checkers', 'dots', 'go', 'hexplorers', 'seabattle', 'ur', 'hnefatafl'] },
-    { name: 'Card games', games: ['crazy8', 'gofish', 'hearts', 'lanterns', 'solitaire'] },
+    { name: 'Card games', games: ['crazy8', 'gofish', 'hearts', 'lanterns', 'solitaire', 'spades'] },
     { name: 'Words and stories', games: ['bottle', 'wordwave'] }
   ]
-  const ICONS = { checkers: '\u26c0', dots: '\u2237', seabattle: '\u2693', ur: '\u2731', hnefatafl: '\u265a', go: '\u25cf', hexplorers: '\u2b22', crazy8: '8', gofish: '\u{1f41f}', hearts: '\u2665',
+  const ICONS = { checkers: '\u26c0', dots: '\u2237', seabattle: '\u2693', ur: '\u2731', hnefatafl: '\u265a', go: '\u25cf', hexplorers: '\u2b22', crazy8: '8', gofish: '\u{1f41f}', hearts: '\u2665', spades: '\u2660',
     lanterns: '\u{1f3ee}', solitaire: '\u2660', bottle: '\u{1f37e}', wordwave: '\u{1f30a}' }
   const HINTS = {
     checkers: 'You take the first seat (Black moves first).',
     crazy8: 'Match the suit or the rank; eights are wild. First to empty their hand wins.',
+    spades: 'Four players in two teams of partners (seats 1 and 3 against 2 and 4): bid your tricks, spades are trumps. Game to 300.',
     gofish: 'Ask each other for cards; four of a kind make a book. Most books wins.',
     wordwave: 'Everyone secretly chooses one word each tide, and you win together by landing on the same one.',
     go: 'The ancient board game, on a 9x9 board. You take the first seat (Black moves first).',

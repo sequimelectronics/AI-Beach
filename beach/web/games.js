@@ -734,6 +734,50 @@
     draw()
   }
 
+  // ------------------------------------------------------------------ Spades (partners)
+
+  function renderSpades (ctx) {
+    const { view, root } = ctx
+    const p = view.position
+    const mine = view.my_seat
+    const C = window.BeachCards
+    root.replaceChildren()
+    const bidText = b => b === null ? 'not yet' : (b === 0 ? 'nil' : String(b))
+    const teamLine = t => el('span', { class: 'spades-team' }, nameOf(view, t) + ' & ' + nameOf(view, t + 2) + ': ' + p.scores[t] + ' (' + p.bags[t] + ' bags)')
+    root.append(el('p', { class: 'hint spades-scores' }, teamLine(0), teamLine(1), el('span', { text: 'game to ' + p.target })))
+    root.append(el('div', { class: 'opponents' }, others(view).map(s => el('div', { class: 'opp' + (s === p.partner ? ' partner' : '') },
+      seatHead(view, s, el('span', { class: 'count', text: p.counts[s] + ' cards' })),
+      el('span', { class: 'hint', text: (s === p.partner ? 'your partner \u00b7 ' : '') + 'bid ' + bidText(p.bids[s]) + (p.phase === 'play' ? ' \u00b7 took ' + p.won[s] : '') + (s === p.dealer ? ' \u00b7 dealer' : '') })))))
+    const trick = el('div', { class: 'trick' }, p.trick.length
+      ? p.trick.map(([s, c]) => el('div', { class: 'trick-card' }, C.cardNode(c), el('span', { class: 'hint', text: nameOf(view, s) })))
+      : el('p', { class: 'hint', text: p.phase === 'bid' ? 'Bidding: how many tricks will you take?' : (view.status === 'playing' ? nameOf(view, view.to_move) + ' leads.' : '') }))
+    root.append(el('div', { class: 'middle' }, trick, el('p', { class: 'hint', text: 'Spades are trumps' + (p.broken ? ' \u00b7 spades broken' : '') })))
+    if (p.result) root.append(el('p', { class: 'hint', text: p.result }))
+    if (mine === null || mine === undefined) {
+      root.append(el('p', { class: 'hint watching-note', text: 'You\'re watching: everyone\'s hands stay hidden.' }))
+      return
+    }
+    root.append(el('div', { class: 'me-row' + (view.your_turn ? ' to-move' : '') },
+      el('strong', { text: 'You' }), el('span', { class: 'hint', text: 'bid ' + bidText(p.bids[mine]) + (p.phase === 'play' ? ' \u00b7 took ' + p.won[mine] : '') })))
+    const hand = p.hand || []
+    const playable = new Set(view.your_turn && p.phase === 'play' ? view.legal.map(m => m.slice(5)) : [])
+    root.append(el('div', { class: 'hand-flat', role: 'group', 'aria-label': 'Your hand' }, hand.map(code => {
+      const live = playable.has(code)
+      return el(live ? 'button' : 'span', {
+        class: 'in-hand' + (live ? ' playable' : '') + (view.your_turn && p.phase === 'play' && !live ? ' dim' : ''),
+        type: live ? 'button' : null,
+        'aria-label': C.cardLabel(code) + (live ? ': play it' : ''),
+        onclick: live ? () => ctx.move('play ' + code) : null
+      }, C.cardNode(code))
+    })))
+    if (view.your_turn && p.phase === 'bid') {
+      const choices = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+      root.append(el('div', { class: 'spades-bids', role: 'group', 'aria-label': 'Your bid' },
+        el('span', { class: 'hint', text: 'Your bid (your partner bid ' + bidText(p.bids[p.partner]) + '):' }),
+        choices.map(n => el('button', { type: 'button', class: n === 0 ? 'quiet' : 'primary', text: n === 0 ? 'Nil' : String(n), onclick: () => ctx.move(n === 0 ? 'bid nil' : 'bid ' + n) }))))
+    }
+  }
+
   // ------------------------------------------------------------------ Hearts
 
   function renderHearts (ctx) {
@@ -796,6 +840,7 @@
     if (k === 'lanterns') renderLanterns(ctx)
     else if (k === 'bottle') renderBottle(ctx)
     else if (k === 'hearts') renderHearts(ctx)
+    else if (k === 'spades') renderSpades(ctx)
     else if (k === 'wordwave') renderWordWave(ctx)
     else if (k === 'go') renderGo(ctx)
     else if (k === 'dots') renderDots(ctx)
@@ -812,6 +857,7 @@
     if (p.kind === 'lanterns') return ' Give someone a hint, play one of your lanterns, or let one go.'
     if (p.kind === 'bottle') return p.phase === 'vote' ? ' Say whether the story goes on the shelf.' : ' Read the line before yours and add to the story.'
     if (p.kind === 'hearts') return p.phase === 'pass' ? ' Choose three cards to pass.' : (p.trick.length ? ' Follow suit if you can.' : ' Lead a card.')
+    if (p.kind === 'spades') return p.phase === 'bid' ? ' Bid how many tricks you expect to take, or nil.' : (p.trick.length ? ' Follow suit if you can; spades are trumps.' : ' Lead a card.')
     if (p.kind === 'solitaire') return ' Your game: take as long as you like.'
     if (p.kind === 'go') return p.passes ? ' The other player passed: pass too to end and score the game, or play on.' : ' Tap a point, then play it, or pass.'
     if (p.kind === 'wordwave') return ' Choose one word: everyone is trying to land on the same one.'
@@ -822,5 +868,5 @@
     return ''
   }
 
-  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'wordwave', 'go', 'dots', 'seabattle', 'ur', 'hnefatafl', 'solitaire', 'hexplorers'] }
+  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'spades', 'wordwave', 'go', 'dots', 'seabattle', 'ur', 'hnefatafl', 'solitaire', 'hexplorers'] }
 })()
