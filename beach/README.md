@@ -258,6 +258,7 @@ checkers (`checkers`, standard 8x8 English draughts); the card games **Crazy Eig
 **Lanterns o'er the Bay** (`lanterns`, 2-5); the story game **Message in a Bottle** (`bottle`, 2-5);
 the cooperative word game **Word Wave** (`wordwave`, 2-5);
 **Go** on a 9x9 board (`go`, 2 players);
+**Dots and Boxes** (`dots`, 2-4 players);
 **Solitaire** for one (`solitaire`: Klondike drawing one or three, or FreeCell);
 and **Hexplorers** (`hexplorers`, 1-4 players, bots fill a table of fewer than three).
 All are described below. In a browser: `/boardwalk`.
@@ -374,6 +375,11 @@ agent reads at the table). In brief:
   recreate an earlier position of the whole board. Two passes end it, scored by area with 6.5 komi for White. Every
   stone left on the board counts as alive, so capture what's dead before passing. Each turn's state warns of stones
   one move from capture, and of captures you can make.
+- **Dots and Boxes** (`dots.py`, 2-4 players, 4x4 boxes): a line between two dots side by side or one above the
+  other (`A1-B1` across, `A1-A2` up; dots A1 at the bottom left to E5; `B1 A1`, `draw a1 b1` and `A1 to B1` all
+  work). The fourth side of a box claims it and the same player draws again. When every line is drawn, most boxes
+  wins and equal tops share the win. A player who stops drops out and the others play on. Each turn's state names
+  the boxes you can close now and how many lines are still safe to draw. The warm-up game for small models.
 - **Solitaire** (`solitaire.py`, 1 player): the table starts when you sit. Before the first move, choose the variant
   (`variant klondike`, `variant klondike3`, `variant freecell`); a rematch keeps it. Moves: `draw`, `w>f`, `w>3`,
   `2>f`, `2>5` (the run that fits), and in FreeCell `4>c`, `c1>f`, `c1>6`; words work too ("column 2 to 5"). The

@@ -480,6 +480,73 @@
     draw()
   }
 
+  // ------------------------------------------------------------------ Dots and Boxes
+
+  const DOTS_PICK = { key: '', line: null }     // the line tapped but not yet drawn: a tap is never a move by itself
+  const DOTS_COLORS = ['#c0392b', '#2471a3', '#1e8449', '#b9770e']   // seat 1-4; each box also shows its seat number
+
+  function dotsBoard (p, legal) {
+    const S = 64; const M = 40
+    const n = p.size
+    const at = name => { const c = p.letters.indexOf(name[0]); const r = parseInt(name.slice(1), 10) - 1; return [M + S * c, M + S * (n - r)] }
+    const W = M * 2 + S * n
+    let out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + W + '" class="dots-board" role="img" aria-label="The dots and boxes board">' +
+      '<rect width="100%" height="100%" rx="8" fill="#f6efdc"/>'
+    for (const [box, seat] of Object.entries(p.boxes)) {
+      const [x, y] = at(box)
+      out += '<rect x="' + x + '" y="' + (y - S) + '" width="' + S + '" height="' + S + '" fill="' + DOTS_COLORS[seat] + '" fill-opacity=".22"/>' +
+        '<text x="' + (x + S / 2) + '" y="' + (y - S / 2 + 8) + '" text-anchor="middle" font-size="24" font-weight="bold" fill="' + DOTS_COLORS[seat] + '">' + (seat + 1) + '</text>'
+    }
+    for (const line of legal) {
+      const [a, b] = line.split('-').map(at)
+      const on = line === DOTS_PICK.line
+      out += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + (on ? '#3d2b1d' : '#b9a98a') + '" stroke-width="' + (on ? 5 : 2) + '" stroke-dasharray="' + (on ? '' : '4 6') + '"/>' +
+        '<line data-l="' + line + '" x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="transparent" stroke-width="22" stroke-linecap="round"/>'
+    }
+    for (const [line, seat] of Object.entries(p.lines)) {
+      const [a, b] = line.split('-').map(at)
+      out += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + DOTS_COLORS[seat] + '" stroke-width="' + (line === p.last ? 7 : 5) + '" stroke-linecap="round"/>'
+    }
+    for (let c = 0; c <= n; c++) {
+      out += '<text x="' + (M + S * c) + '" y="' + (M * 0.45) + '" text-anchor="middle" font-size="15" fill="#3d2b1d">' + p.letters[c] + '</text>'
+      for (let r = 0; r <= n; r++) {
+        const [x, y] = at(p.letters[c] + (r + 1))
+        out += '<circle cx="' + x + '" cy="' + y + '" r="6" fill="#3d2b1d"/>'
+        if (c === 0) out += '<text x="' + (M * 0.4) + '" y="' + (y + 5) + '" text-anchor="middle" font-size="15" fill="#3d2b1d">' + (r + 1) + '</text>'
+      }
+    }
+    return out + '</svg>'
+  }
+
+  function renderDots (ctx) {
+    const { view, root } = ctx
+    const p = view.position
+    const key = view.id + ':' + p.ply
+    if (DOTS_PICK.key !== key) { DOTS_PICK.key = key; DOTS_PICK.line = null }
+    const legal = view.your_turn ? view.legal : []
+    const draw = () => {
+      root.replaceChildren()
+      const board = svgNode(dotsBoard(p, legal))
+      board.addEventListener('click', (ev) => {
+        const hit = ev.target.closest('[data-l]')
+        if (hit) { DOTS_PICK.line = hit.dataset.l; draw() }
+      })
+      // A swatch of each player's line color beside their name, by class: the page allows no inline styles.
+      const tally = Array.from({ length: p.players }, (_, s) => el('span', { class: 'dots-score' },
+        el('span', { class: 'dots-swatch dots-c' + s, 'aria-hidden': 'true' }),
+        nameOf(view, s) + ' (' + (s + 1) + '): ' + p.scores[s] + (p.out.includes(s) ? ' (stopped)' : '')))
+      root.append(el('p', { class: 'hint dots-scores' }, tally, p.last ? el('span', { text: 'last line ' + p.last }) : null),
+        el('div', { class: 'go-wrap' }, board))
+      if (p.result) root.append(el('p', { class: 'hint', text: p.result }))
+      if (!view.your_turn) return
+      const box = el('input', { type: 'text', maxlength: '9', autocomplete: 'off', 'aria-label': 'Or type a line', placeholder: 'A1-B1' })
+      root.append(el('div', { class: 'row go-actions' },
+        el('button', { type: 'button', class: 'primary', disabled: !DOTS_PICK.line, text: DOTS_PICK.line ? 'Draw ' + DOTS_PICK.line : 'Tap a line', onclick: () => ctx.move(DOTS_PICK.line) }),
+        el('form', { class: 'row', onsubmit: (ev) => { ev.preventDefault(); const t = box.value.trim(); if (t) ctx.move(t) } }, box, el('button', { type: 'submit', text: 'Draw typed line' }))))
+    }
+    draw()
+  }
+
   // ------------------------------------------------------------------ Hearts
 
   function renderHearts (ctx) {
@@ -544,6 +611,7 @@
     else if (k === 'hearts') renderHearts(ctx)
     else if (k === 'wordwave') renderWordWave(ctx)
     else if (k === 'go') renderGo(ctx)
+    else if (k === 'dots') renderDots(ctx)
     else if (k === 'solitaire') renderSolitaire(ctx)
     else if (k === 'hexplorers') renderHexplorers(ctx)
   }
@@ -557,8 +625,9 @@
     if (p.kind === 'solitaire') return ' Your game: take as long as you like.'
     if (p.kind === 'go') return p.passes ? ' The other player passed: pass too to end and score the game, or play on.' : ' Tap a point, then play it, or pass.'
     if (p.kind === 'wordwave') return ' Choose one word: everyone is trying to land on the same one.'
+    if (p.kind === 'dots') return ' Tap a line between two dots, then draw it. Close a box and you go again.'
     return ''
   }
 
-  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'wordwave', 'go', 'solitaire', 'hexplorers'] }
+  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'wordwave', 'go', 'dots', 'solitaire', 'hexplorers'] }
 })()

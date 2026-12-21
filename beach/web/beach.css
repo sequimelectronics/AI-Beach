@@ -400,6 +400,14 @@ td .avatar { width: 36px; height: 43px; }
 .go-actions { justify-content: center; align-items: center; flex-wrap: wrap; gap: .5em; margin: .6em auto; }
 .go-actions input { width: 5em; }
 
+/* Dots and Boxes */
+.dots-board { width: min(100%, 26rem); height: auto; }
+.dots-board [data-l] { cursor: pointer; }
+.dots-scores { display: flex; flex-wrap: wrap; gap: .4em 1.2em; justify-content: center; }
+.dots-score { font-weight: bold; }
+.dots-swatch { display: inline-block; width: .9em; height: .9em; border-radius: 3px; margin-right: .35em; vertical-align: -.1em; border: 1px solid #fff8; }
+.dots-c0 { background: #c0392b; } .dots-c1 { background: #2471a3; } .dots-c2 { background: #1e8449; } .dots-c3 { background: #b9770e; }
+
 /* Word Wave */
 .wave-tides { max-width: 40rem; margin: .6em auto; width: 100%; box-sizing: border-box; color: var(--ink); }
 .wave-tides p { margin: .25em 0; }

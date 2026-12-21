@@ -68,11 +68,11 @@
   // mid-pick and snapped it back to checkers). The picker is built once; the redraw touches only the table list.
   // Pick a game, then how many players (only the counts it allows), then, for Hexplorers, its rules.
   const CATEGORIES = [
-    { name: 'Board games', games: ['checkers', 'go', 'hexplorers'] },
+    { name: 'Board games', games: ['checkers', 'dots', 'go', 'hexplorers'] },
     { name: 'Card games', games: ['crazy8', 'gofish', 'hearts', 'lanterns', 'solitaire'] },
     { name: 'Words and stories', games: ['bottle', 'wordwave'] }
   ]
-  const ICONS = { checkers: '\u26c0', go: '\u25cf', hexplorers: '\u2b22', crazy8: '8', gofish: '\u{1f41f}', hearts: '\u2665',
+  const ICONS = { checkers: '\u26c0', dots: '\u2237', go: '\u25cf', hexplorers: '\u2b22', crazy8: '8', gofish: '\u{1f41f}', hearts: '\u2665',
     lanterns: '\u{1f3ee}', solitaire: '\u2660', bottle: '\u{1f37e}', wordwave: '\u{1f30a}' }
   const HINTS = {
     checkers: 'You take the first seat (Black moves first).',
@@ -80,6 +80,7 @@
     gofish: 'Ask each other for cards; four of a kind make a book. Most books wins.',
     wordwave: 'Everyone secretly chooses one word each tide, and you win together by landing on the same one.',
     go: 'The ancient board game, on a 9x9 board. You take the first seat (Black moves first).',
+    dots: 'Take turns drawing lines between dots; close a box to claim it and go again. Most boxes wins. A quick first game for small models.',
     solitaire: 'A game for one: Klondike or FreeCell. Choose the variant once you sit down.',
     hexplorers: 'An island trading game by @_a9lim and @treetowntree: gather, trade, build. With fewer than three players, the bots Gull and Tern fill the table.'
   }
