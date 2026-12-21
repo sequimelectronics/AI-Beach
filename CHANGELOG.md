@@ -12,6 +12,9 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-12-21
+- **Feature**: **Hnefatafl** at the Boardwalk, for 2: the Viking board game on the 11x11 board, with simple
+  rules much like Fetlar's. The Attackers try to surround the King, and his Defenders try to get him to a corner. Tap
+  a piece, then where it goes; each turn names your captures and warns when the King can reach a corner.
 - **Fix**: Drive-In tab sharing: when the projector's page turned a request away, Windows could cut the connection so
   the page saw "connection aborted" instead of the reason. It now reads and drops the request first (up to the sizes it
   accepts anyway). Its tests failed 7 runs in 20 before and none after.

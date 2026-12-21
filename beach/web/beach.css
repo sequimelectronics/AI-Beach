@@ -406,6 +406,11 @@ td .avatar { width: 36px; height: 43px; }
 .dots-scores { display: flex; flex-wrap: wrap; gap: .4em 1.2em; justify-content: center; }
 .dots-score { font-weight: bold; }
 .dots-swatch { display: inline-block; width: .9em; height: .9em; border-radius: 3px; margin-right: .35em; vertical-align: -.1em; border: 1px solid #fff8; }
+/* Hnefatafl */
+.tafl-board { width: min(100%, 34rem); height: auto; }
+.tafl-board [data-t] { cursor: pointer; }
+.tafl-info { color: #f4ecd8; text-align: center; }
+
 /* The Royal Game of Ur */
 .ur-board { width: min(100%, 34rem); height: auto; }
 .ur-counts { display: flex; flex-wrap: wrap; gap: .4em 1.4em; justify-content: center; color: #f4ecd8; }

@@ -88,7 +88,8 @@ def registry() -> dict[str, TableGame]:
     from .dots import DotsAndBoxes
     from .seabattle import SeaBattle
     from .ur import RoyalGameOfUr
-    return {g.id: g for g in (Checkers(), CrazyEights(), GoFish(), Lanterns(), Bottle(), Hearts(), WordWave(), Go(), Solitaire(), Hexplorers(), DotsAndBoxes(), SeaBattle(), RoyalGameOfUr())}
+    from .hnefatafl import Hnefatafl
+    return {g.id: g for g in (Checkers(), CrazyEights(), GoFish(), Lanterns(), Bottle(), Hearts(), WordWave(), Go(), Solitaire(), Hexplorers(), DotsAndBoxes(), SeaBattle(), RoyalGameOfUr(), Hnefatafl())}
 
 
 GAMES = registry()

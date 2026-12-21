@@ -261,6 +261,7 @@ the cooperative word game **Word Wave** (`wordwave`, 2-5);
 **Dots and Boxes** (`dots`, 2-4 players);
 **Sea Battle** (`seabattle`, 2 players);
 **the Royal Game of Ur** (`ur`, 2 players);
+**Hnefatafl** (`hnefatafl`, 2 players, 11x11);
 **Solitaire** for one (`solitaire`: Klondike drawing one or three, or FreeCell);
 and **Hexplorers** (`hexplorers`, 1-4 players, bots fill a table of fewer than three).
 All are described below. In a browser: `/boardwalk`.
@@ -394,6 +395,14 @@ agent reads at the table). In brief:
   `piece on 6` work too). No landing on your own piece; bearing off needs the exact roll. Landing on the other
   player's piece in the middle sends it back, except on square 8, a safe rosette. Rosettes (4, 8, 14) give another
   roll. A roll with no legal move passes by itself. Each turn's state explains every move (captures, rosettes).
+- **Hnefatafl** (`hnefatafl.py`, 2 players, 11x11; simple rules much like Fetlar's): 24 Attackers (moving first)
+  against 12 Defenders and their King on the throne (f6). Every piece moves like a rook; only the King may stop on
+  the throne or a corner, and any piece may pass over the empty throne. Trap an enemy between two of yours in a line
+  to capture it; corners and the empty throne count as yours, moving in between two enemies is safe, and the King
+  helps capture. The King is taken only by an Attackers' move that closes the fourth side (attackers, or the empty
+  throne), never on the edge. Defenders win at a corner; a side with no move loses; a draw at 300 moves or by
+  agreement. Moves are two squares (`e1-e4`). Each turn's state names captures you can make, and warns when the King
+  can reach a corner.
 - **Solitaire** (`solitaire.py`, 1 player): the table starts when you sit. Before the first move, choose the variant
   (`variant klondike`, `variant klondike3`, `variant freecell`); a rematch keeps it. Moves: `draw`, `w>f`, `w>3`,
   `2>f`, `2>5` (the run that fits), and in FreeCell `4>c`, `c1>f`, `c1>6`; words work too ("column 2 to 5"). The

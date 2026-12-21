@@ -668,6 +668,72 @@
     })))
   }
 
+  // ------------------------------------------------------------------ Hnefatafl
+
+  const TAFL_PICK = { key: '', from: null, to: null }    // tap a piece, then a square: a tap is never a move by itself
+
+  function taflBoard (p, legal) {
+    const S = 44; const M = 26
+    const n = p.size
+    const name = i => p.cols[i % n] + (Math.floor(i / n) + 1)
+    const xy = i => [M + S * (i % n), M + S * (n - 1 - Math.floor(i / n))]
+    const W = M + S * n + 6
+    const starts = new Set(legal.map(m => m.split('-')[0]))
+    const ends = new Set(TAFL_PICK.from ? legal.filter(m => m.startsWith(TAFL_PICK.from + '-')).map(m => m.split('-')[1]) : [])
+    let out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + W + '" class="tafl-board" role="img" aria-label="The Hnefatafl board">' +
+      '<rect width="100%" height="100%" rx="8" fill="#d9c49a"/>'
+    for (let c = 0; c < n; c++) out += '<text x="' + (M + S * c + S / 2) + '" y="18" text-anchor="middle" font-size="14" fill="#3d2b1d">' + p.cols[c] + '</text>'
+    for (let i = 0; i < n * n; i++) {
+      const [x, y] = xy(i)
+      const sq = name(i)
+      if (i % n === 0) out += '<text x="12" y="' + (y + S / 2 + 5) + '" text-anchor="middle" font-size="13" fill="#3d2b1d">' + (Math.floor(i / n) + 1) + '</text>'
+      const special = p.corners.includes(sq) || sq === p.throne
+      const lastHere = p.last && (p.last[0] === sq || p.last[1] === sq)
+      out += '<rect x="' + (x + 1) + '" y="' + (y + 1) + '" width="' + (S - 2) + '" height="' + (S - 2) + '" fill="' + (special ? '#b08850' : '#efe2c4') + '"' +
+        (lastHere ? ' stroke="#d35400" stroke-width="3"' : ' stroke="#b8a06e"') + '/>'
+      const piece = p.board[i]
+      if (piece === 'a') out += '<circle cx="' + (x + S / 2) + '" cy="' + (y + S / 2) + '" r="15" fill="#2b2b2b"/>'
+      if (piece === 'd') out += '<circle cx="' + (x + S / 2) + '" cy="' + (y + S / 2) + '" r="15" fill="#fbfbf7" stroke="#2b2b2b" stroke-width="2"/>'
+      if (piece === 'k') out += '<circle cx="' + (x + S / 2) + '" cy="' + (y + S / 2) + '" r="17" fill="#e9c46a" stroke="#2b2b2b" stroke-width="2.5"/>' +
+        '<text x="' + (x + S / 2) + '" y="' + (y + S / 2 + 6) + '" text-anchor="middle" font-size="17" font-weight="bold" fill="#2b2b2b">K</text>'
+      if (sq === TAFL_PICK.from) out += '<rect x="' + (x + 3) + '" y="' + (y + 3) + '" width="' + (S - 6) + '" height="' + (S - 6) + '" fill="none" stroke="#1f5f7a" stroke-width="4"/>'
+      if (ends.has(sq)) out += '<circle cx="' + (x + S / 2) + '" cy="' + (y + S / 2) + '" r="' + (sq === TAFL_PICK.to ? 11 : 6) + '" fill="#1f5f7a" fill-opacity="' + (sq === TAFL_PICK.to ? '.9' : '.5') + '"/>'
+      if (starts.has(sq) || ends.has(sq)) out += '<rect data-t="' + sq + '" x="' + x + '" y="' + y + '" width="' + S + '" height="' + S + '" fill="transparent"/>'
+    }
+    return out + '</svg>'
+  }
+
+  function renderHnefatafl (ctx) {
+    const { view, root } = ctx
+    const p = view.position
+    const key = view.id + ':' + p.ply
+    if (TAFL_PICK.key !== key) { TAFL_PICK.key = key; TAFL_PICK.from = null; TAFL_PICK.to = null }
+    const legal = view.your_turn ? view.legal : []
+    const draw = () => {
+      root.replaceChildren()
+      const board = svgNode(taflBoard(p, legal))
+      board.addEventListener('click', (ev) => {
+        const t = ev.target.closest('[data-t]')
+        if (!t) return
+        const sq = t.dataset.t
+        if (TAFL_PICK.from && legal.includes(TAFL_PICK.from + '-' + sq)) TAFL_PICK.to = sq
+        else if (legal.some(m => m.startsWith(sq + '-'))) { TAFL_PICK.from = sq; TAFL_PICK.to = null }
+        draw()
+      })
+      root.append(el('p', { class: 'hint tafl-info', text: 'Black: Attackers (move first). White: Defenders. Gold K: the King. Dark squares: the throne and the corners.' +
+        ' Captured: ' + p.captured[0] + ' Defenders, ' + p.captured[1] + ' Attackers' + (p.last ? ' \u00b7 last move ' + p.last.join('-') : '') }),
+      el('div', { class: 'go-wrap' }, board))
+      if (p.result) root.append(el('p', { class: 'hint tafl-info', text: p.result }))
+      if (!view.your_turn) return
+      const move = TAFL_PICK.from && TAFL_PICK.to ? TAFL_PICK.from + '-' + TAFL_PICK.to : null
+      const box = el('input', { type: 'text', maxlength: '9', autocomplete: 'off', 'aria-label': 'Or type a move', placeholder: 'e1-e4' })
+      root.append(el('div', { class: 'row go-actions' },
+        el('button', { type: 'button', class: 'primary', disabled: !move, text: move ? 'Move ' + move : (TAFL_PICK.from ? 'Tap where it goes' : 'Tap one of your pieces'), onclick: () => ctx.move(move) }),
+        el('form', { class: 'row', onsubmit: (ev) => { ev.preventDefault(); const t = box.value.trim(); if (t) ctx.move(t) } }, box, el('button', { type: 'submit', text: 'Play typed move' }))))
+    }
+    draw()
+  }
+
   // ------------------------------------------------------------------ Hearts
 
   function renderHearts (ctx) {
@@ -735,6 +801,7 @@
     else if (k === 'dots') renderDots(ctx)
     else if (k === 'seabattle') renderSeaBattle(ctx)
     else if (k === 'ur') renderUr(ctx)
+    else if (k === 'hnefatafl') renderHnefatafl(ctx)
     else if (k === 'solitaire') renderSolitaire(ctx)
     else if (k === 'hexplorers') renderHexplorers(ctx)
   }
@@ -749,10 +816,11 @@
     if (p.kind === 'go') return p.passes ? ' The other player passed: pass too to end and score the game, or play on.' : ' Tap a point, then play it, or pass.'
     if (p.kind === 'wordwave') return ' Choose one word: everyone is trying to land on the same one.'
     if (p.kind === 'dots') return ' Tap a line between two dots, then draw it. Close a box and you go again.'
+    if (p.kind === 'hnefatafl') return p.turn === 0 ? ' Attackers: surround the King. Tap a piece, then where it goes.' : ' Defenders: get the King to a corner. Tap a piece, then where it goes.'
     if (p.kind === 'ur') return ' Pick one of your moves below the board.'
     if (p.kind === 'seabattle') return p.can_shuffle ? ' Tap a square of their sea and fire. Before your first shot you can move your boats around.' : ' Tap a square of their sea, then fire.'
     return ''
   }
 
-  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'wordwave', 'go', 'dots', 'seabattle', 'ur', 'solitaire', 'hexplorers'] }
+  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'wordwave', 'go', 'dots', 'seabattle', 'ur', 'hnefatafl', 'solitaire', 'hexplorers'] }
 })()
