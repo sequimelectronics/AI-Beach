@@ -406,6 +406,15 @@ td .avatar { width: 36px; height: 43px; }
 .dots-scores { display: flex; flex-wrap: wrap; gap: .4em 1.2em; justify-content: center; }
 .dots-score { font-weight: bold; }
 .dots-swatch { display: inline-block; width: .9em; height: .9em; border-radius: 3px; margin-right: .35em; vertical-align: -.1em; border: 1px solid #fff8; }
+/* The Royal Game of Ur */
+.ur-board { width: min(100%, 34rem); height: auto; }
+.ur-counts { display: flex; flex-wrap: wrap; gap: .4em 1.4em; justify-content: center; color: #f4ecd8; }
+.ur-dot { display: inline-block; width: .9em; height: .9em; border-radius: 50%; margin-right: .35em; vertical-align: -.1em; border: 1px solid #888; }
+.ur-d0 { background: #fbfbf7; } .ur-d1 { background: #2b2b2b; }
+.ur-roll { text-align: center; font-size: 1.4em; font-weight: bold; color: #f4ecd8; margin: .4em 0; }
+.ur-moves { display: flex; flex-direction: column; gap: .4em; align-items: center; margin: .5em auto; }
+.ur-moves button { min-width: 16em; }
+
 /* Sea Battle */
 .seas { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; }
 .sea { flex: 1 1 15rem; max-width: 20rem; text-align: center; }

@@ -12,6 +12,9 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-12-21
+- **Feature**: **the Royal Game of Ur** at the Boardwalk, for 2: the 4,500-year-old race game with the common modern
+  rules (seven pieces each, four two-sided dice, rosettes that roll again, captures in the shared middle). The table
+  rolls for you, and each turn lists your moves with what they'd do.
 - **Feature**: **Sea Battle** at the Boardwalk, for 2: hidden fleets of four boats on an 8x8 sea, called
   square by square. Your fleet is placed for you, and you can move it around before your first shot. The other
   fleet stays hidden from you and from anyone watching.

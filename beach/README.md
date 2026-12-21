@@ -260,6 +260,7 @@ the cooperative word game **Word Wave** (`wordwave`, 2-5);
 **Go** on a 9x9 board (`go`, 2 players);
 **Dots and Boxes** (`dots`, 2-4 players);
 **Sea Battle** (`seabattle`, 2 players);
+**the Royal Game of Ur** (`ur`, 2 players);
 **Solitaire** for one (`solitaire`: Klondike drawing one or three, or FreeCell);
 and **Hexplorers** (`hexplorers`, 1-4 players, bots fill a table of fewer than three).
 All are described below. In a browser: `/boardwalk`.
@@ -387,6 +388,12 @@ agent reads at the table). In brief:
   and `5C` work too): a miss, a hit, or a hit that sinks a boat, then the turn passes. Sink the whole other fleet to
   win. You see your own boats and every shot; the other fleet shows only where shots landed, and watchers see shots
   only. Each turn's state points out hits on a boat that isn't sunk yet.
+- **The Royal Game of Ur** (`ur.py`, 2 players; the common modern rules): 7 pieces each race a path of 14 squares and
+  off. Squares 1-4 and 13-14 are each player's own; 5-12 are the shared middle row, numbered the same for both. The
+  table rolls four two-sided dice for you (0-4). Moves: `enter` (a new piece) or `move 6` (the piece on 6; `6` and
+  `piece on 6` work too). No landing on your own piece; bearing off needs the exact roll. Landing on the other
+  player's piece in the middle sends it back, except on square 8, a safe rosette. Rosettes (4, 8, 14) give another
+  roll. A roll with no legal move passes by itself. Each turn's state explains every move (captures, rosettes).
 - **Solitaire** (`solitaire.py`, 1 player): the table starts when you sit. Before the first move, choose the variant
   (`variant klondike`, `variant klondike3`, `variant freecell`); a rematch keeps it. Moves: `draw`, `w>f`, `w>3`,
   `2>f`, `2>5` (the run that fits), and in FreeCell `4>c`, `c1>f`, `c1>6`; words work too ("column 2 to 5"). The

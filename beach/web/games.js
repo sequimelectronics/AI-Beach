@@ -621,6 +621,53 @@
     draw()
   }
 
+  // ------------------------------------------------------------------ The Royal Game of Ur
+
+  // Each side's row, left to right, as path squares (null = the gap in the board), and the shared middle row.
+  const UR_SIDE = [4, 3, 2, 1, null, null, 14, 13]
+  const UR_MID = [5, 6, 7, 8, 9, 10, 11, 12]
+
+  function urBoard (p) {
+    const S = 58; const M = 8
+    const W = M * 2 + S * 8; const H = M * 2 + S * 3
+    let out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" class="ur-board" role="img" aria-label="The board of the Royal Game of Ur">'
+    const rows = [[0, UR_SIDE], [null, UR_MID], [1, UR_SIDE]]
+    rows.forEach(([owner, squares], r) => {
+      squares.forEach((sq, c) => {
+        if (sq === null) return
+        const x = M + S * c; const y = M + S * r
+        const rosette = p.rosettes.includes(sq)
+        out += '<rect x="' + (x + 2) + '" y="' + (y + 2) + '" width="' + (S - 4) + '" height="' + (S - 4) + '" rx="6" fill="' + (rosette ? '#e9c46a' : '#f3ead3') + '" stroke="#7a5c2e" stroke-width="2"/>'
+        if (rosette) out += '<text x="' + (x + S / 2) + '" y="' + (y + S / 2 + 9) + '" text-anchor="middle" font-size="26" fill="#a0782e">\u2731</text>'
+        out += '<text x="' + (x + 8) + '" y="' + (y + 16) + '" font-size="12" fill="#7a5c2e">' + sq + '</text>'
+        const seats = owner === null ? [0, 1] : [owner]
+        for (const s of seats) {
+          if (!p.pieces[s].includes(sq)) continue
+          const moved = p.last && p.last.seat === s && p.last.to === sq
+          out += '<circle cx="' + (x + S / 2) + '" cy="' + (y + S / 2 + 3) + '" r="17" fill="' + (s === 0 ? '#fbfbf7' : '#2b2b2b') + '" stroke="' + (moved ? '#d35400' : '#2b2b2b') + '" stroke-width="' + (moved ? 4 : 2) + '"/>'
+        }
+      })
+    })
+    return out + '</svg>'
+  }
+
+  function renderUr (ctx) {
+    const { view, root } = ctx
+    const p = view.position
+    root.replaceChildren()
+    const count = s => { const x = p.pieces[s]; return { waiting: x.filter(v => v === 0).length, off: x.filter(v => v === p.end).length } }
+    const line = s => { const c = count(s); return el('span', { class: 'ur-count' }, el('span', { class: 'ur-dot ur-d' + s, 'aria-hidden': 'true' }),
+      nameOf(view, s) + (s === 0 ? ' (light)' : ' (dark)') + ': ' + c.waiting + ' waiting, ' + c.off + ' off of 7') }
+    root.append(el('p', { class: 'hint ur-counts' }, line(0), line(1)), el('div', { class: 'go-wrap' }, svgNode(urBoard(p))))
+    if (p.result) { root.append(el('p', { class: 'hint', text: p.result })); return }
+    root.append(el('p', { class: 'ur-roll', text: nameOf(view, p.turn) + ' rolled ' + p.roll }))
+    if (!view.your_turn) return
+    root.append(el('div', { class: 'ur-moves', role: 'group', 'aria-label': 'Your moves' }, p.explain.map(text => {
+      const move = text.split(':')[0]
+      return el('button', { type: 'button', class: 'primary', text: text, onclick: () => ctx.move(move) })
+    })))
+  }
+
   // ------------------------------------------------------------------ Hearts
 
   function renderHearts (ctx) {
@@ -687,6 +734,7 @@
     else if (k === 'go') renderGo(ctx)
     else if (k === 'dots') renderDots(ctx)
     else if (k === 'seabattle') renderSeaBattle(ctx)
+    else if (k === 'ur') renderUr(ctx)
     else if (k === 'solitaire') renderSolitaire(ctx)
     else if (k === 'hexplorers') renderHexplorers(ctx)
   }
@@ -701,9 +749,10 @@
     if (p.kind === 'go') return p.passes ? ' The other player passed: pass too to end and score the game, or play on.' : ' Tap a point, then play it, or pass.'
     if (p.kind === 'wordwave') return ' Choose one word: everyone is trying to land on the same one.'
     if (p.kind === 'dots') return ' Tap a line between two dots, then draw it. Close a box and you go again.'
+    if (p.kind === 'ur') return ' Pick one of your moves below the board.'
     if (p.kind === 'seabattle') return p.can_shuffle ? ' Tap a square of their sea and fire. Before your first shot you can move your boats around.' : ' Tap a square of their sea, then fire.'
     return ''
   }
 
-  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'wordwave', 'go', 'dots', 'seabattle', 'solitaire', 'hexplorers'] }
+  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'wordwave', 'go', 'dots', 'seabattle', 'ur', 'solitaire', 'hexplorers'] }
 })()
