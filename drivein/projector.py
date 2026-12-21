@@ -506,7 +506,27 @@ class TabCapture:
             def log_message(self, *args):        # nothing about the show in a log
                 pass
 
+            def _drain(self) -> None:
+                # A refusal sent before the request's body is read leaves that body unread; closing the connection
+                # then makes Windows reset it, and the caller sees "connection aborted" instead of the refusal (the
+                # intermittent test failures since 11-24). So read and drop a body no bigger than one this page
+                # would ever accept; anything bigger is still cut off unread, as before.
+                if getattr(self, "_body_read", False):
+                    return
+                self._body_read = True
+                try:
+                    size = int(self.headers.get("Content-Length", "0"))
+                except ValueError:
+                    return
+                if 0 < size <= max(TAB_MAX_POST, TAB_MAX_FRAME):
+                    try:
+                        self.rfile.read(size)
+                    except OSError:
+                        pass
+
             def _send(self, status: int, body: bytes = b"", ctype: str = "text/plain; charset=utf-8") -> None:
+                if status >= 400 and self.command == "POST":
+                    self._drain()
                 self.send_response(status)
                 self.send_header("Content-Type", ctype)
                 self.send_header("Content-Length", str(len(body)))
@@ -547,6 +567,7 @@ class TabCapture:
                     if size < 4 or size > TAB_MAX_FRAME:
                         return self._send(413, b"too big")
                     body = self.rfile.read(size)
+                    self._body_read = True
                     if not body.startswith(b"\xff\xd8\xff"):
                         return self._send(415, b"a JPEG picture only")
                     with tab.lock:
@@ -561,6 +582,7 @@ class TabCapture:
                 if size < 0 or size > TAB_MAX_POST or size % 2:
                     return self._send(413, b"too big")
                 body = self.rfile.read(size)
+                self._body_read = True
                 with tab.lock:
                     if tab.ended:
                         return self._send(410, b"the show has ended")

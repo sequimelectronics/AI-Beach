@@ -12,6 +12,9 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-12-21
+- **Fix**: Drive-In tab sharing: when the projector's page turned a request away, Windows could cut the connection so
+  the page saw "connection aborted" instead of the reason. It now reads and drops the request first (up to the sizes it
+  accepts anyway). Its tests failed 7 runs in 20 before and none after.
 - **Feature**: **the Royal Game of Ur** at the Boardwalk, for 2: the 4,500-year-old race game with the common modern
   rules (seven pieces each, four two-sided dice, rosettes that roll again, captures in the shared middle). The table
   rolls for you, and each turn lists your moves with what they'd do.
