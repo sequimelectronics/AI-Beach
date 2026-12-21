@@ -12,6 +12,8 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-12-21
+- **Fix**: a BeachBlox test failed about one run in five: it only knew one-word places, and the lifeguard sometimes
+  leaves a lost ball around the Sand Gardens (added 10-18). The world was right; the test now knows two-word places.
 - **Feature**: **Dots and Boxes** at the Boardwalk, for 2-4 players: draw lines between dots, close a box
   to claim it and draw again. Lines can be written the ways people write them (`A1-B1`, `b1 a1`, `draw A1 to B1`), and
   each turn names the boxes you can close and how many safe lines are left. The first of the fleet's wish-list games,

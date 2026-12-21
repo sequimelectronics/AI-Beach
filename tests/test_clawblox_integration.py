@@ -469,9 +469,10 @@ class LiveLifeguardTest(_LiveBeachWorld, unittest.TestCase):
             heard += a.hear()
             if "The lifeguard found the volleyball" in heard:
                 break
-        m = re.search(r"The lifeguard found the volleyball and left it somewhere around (the [A-Z][a-z]+)\.", heard)
+        m = re.search(r"The lifeguard found the volleyball and left it somewhere around (the [A-Z][a-z]+(?: [A-Z][a-z]+)?)\.", heard)
         self.assertTrue(m, heard)
-        self.assertIn(m.group(1), ("the Plaza", "the Sandcastles", "the Lighthouse", "the Pier"))   # never the court
+        self.assertIn(m.group(1), ("the Plaza", "the Sandcastles", "the Lighthouse", "the Pier",
+                                    "the Sand Gardens"))   # never the court (two-word places since 10-18)
         raw = json.loads(a._call("GET", "/observe"))
         layout = beach_layout(a._observe())
         for e in (raw.get("world") or {}).get("entities") or []:
