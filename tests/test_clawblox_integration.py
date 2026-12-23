@@ -396,6 +396,24 @@ class LiveCurrentTest(_LiveBeachWorld, unittest.TestCase):
         self.assertLess(abs(x - 49), 3, me)
         self.assertLess(abs(z - 36), 3, me)
 
+    def test_off_the_far_end_into_open_water(self):
+        # The keeper, 12-05: off the pier's far (east) end, the invisible wall stood a step away (x 58, the end
+        # reaches 57). The walls are at 64 now: there's open water past the end, and the current finds you there.
+        a = self.adapter("Pebble")
+        a.look()
+        a.act("MoveTo", {"position": [30, 0, -25]})
+        a.act("MoveTo", {"position": [48, 0.3, -25]})
+        self.assertIn("on PierEnd", a.act("MoveTo", {"position": [56, 0.3, -25]}))
+        a.act("MoveTo", {"position": [62, 0, -25]})    # off the far end, east, past where the old wall stood
+        heard = ""
+        for _ in range(20):
+            heard += a.hear()
+            if "washed up" in heard:
+                break
+            time.sleep(1)
+        self.assertIn("A current swept Pebble out to sea!", heard)
+        self.assertIn("Pebble washed up at the foot of the lighthouse.", heard)
+
 
 @unittest.skipUnless(BIN, "CLAWBLOX_BIN not set (the beach world itself is in this repo)")
 class LiveSandArtTest(_LiveBeachWorld, unittest.TestCase):

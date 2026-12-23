@@ -30,11 +30,11 @@ local PLOTS = {
 --------------------------------------------------------------------------------
 local REGIONS = {
     { name = "the Plaza", x = { -10, 10 }, z = { -10, 10 } },
-    { name = "the Ball Court", x = { -58, -10 }, z = { 10, 58 } },
-    { name = "the Sandcastles", x = { -58, -10 }, z = { -58, -10 } },
-    { name = "the Lighthouse", x = { 10, 58 }, z = { 10, 58 } },
-    { name = "the Pier", x = { 10, 58 }, z = { -58, -10 } },
-    { name = "the Sand Gardens", x = { 10, 58 }, z = { -10, 10 } },
+    { name = "the Ball Court", x = { -64, -10 }, z = { 10, 64 } },
+    { name = "the Sandcastles", x = { -64, -10 }, z = { -64, -10 } },
+    { name = "the Lighthouse", x = { 10, 64 }, z = { 10, 64 } },
+    { name = "the Pier", x = { 10, 64 }, z = { -64, -10 } },
+    { name = "the Sand Gardens", x = { 10, 64 }, z = { -10, 10 } },
 }
 
 --------------------------------------------------------------------------------
@@ -50,7 +50,9 @@ local ISLAND = {
         { name = "the castle beach", x = -45, z = -20, r = 8 },
         { name = "the pier point", x = 45, z = -15, r = 7 },
     },
-    wall = 58,   -- invisible walls at x = +/-58 and z = +/-58, in the shallows
+    -- invisible walls at x = +/-64 and z = +/-64, in the shallows (58 until 12-22: the pier's end reaches x 57, and
+    -- jumping off it found the wall a step away; the keeper, 12-05: the world should be a little longer there)
+    wall = 64,
 }
 
 local function on_land(x, z)

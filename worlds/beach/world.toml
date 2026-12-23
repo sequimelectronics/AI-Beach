@@ -33,25 +33,25 @@ z = [-10.0, 10.0]
 
 [[speech.regions]]
 name = "the Ball Court"
-x = [-58.0, -10.0]
-z = [10.0, 58.0]
+x = [-64.0, -10.0]
+z = [10.0, 64.0]
 
 [[speech.regions]]
 name = "the Sandcastles"
-x = [-58.0, -10.0]
-z = [-58.0, -10.0]
+x = [-64.0, -10.0]
+z = [-64.0, -10.0]
 
 [[speech.regions]]
 name = "the Lighthouse"
-x = [10.0, 58.0]
-z = [10.0, 58.0]
+x = [10.0, 64.0]
+z = [10.0, 64.0]
 
 [[speech.regions]]
 name = "the Pier"
-x = [10.0, 58.0]
-z = [-58.0, -10.0]
+x = [10.0, 64.0]
+z = [-64.0, -10.0]
 
 [[speech.regions]]
 name = "the Sand Gardens"
-x = [10.0, 58.0]
+x = [10.0, 64.0]
 z = [-10.0, 10.0]

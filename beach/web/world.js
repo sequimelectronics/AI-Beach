@@ -64,8 +64,40 @@
     // when it loads or asks. Only to that frame, at the viewer's own origin; never when watching.
     frame.addEventListener('load', () => sendSession(frame, viewer, m))
     ui.frame = { frame, viewer, mode: m }
-    ui.stage.replaceChildren(frame)
+    // The keeper, 12-05: after chatting, the keys were still going to the chat box and the island seemed stuck until
+    // she clicked it. So while you play and a text box on this page has the keys, a line under the island says so,
+    // and Esc in that box hands the keys back to the island.
+    ui.keys = el('p', { class: 'hint world-keys', role: 'status', hidden: true, text: T.t('world_keys_hint') })
+    ui.stage.replaceChildren(frame, ui.keys)
+    if (m === 'playing') watchKeys()
     Beach.refreshBar()
+  }
+
+  // Whether a text box on this page has the keyboard (that much this page can always see; whether the island inside
+  // its frame has it, a browser doesn't always say).
+  function typingHere () {
+    const a = document.activeElement
+    return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable)
+  }
+  function keysCheck () {
+    const f = ui.frame
+    if (!ui.keys) return
+    ui.keys.hidden = !(f && f.mode === 'playing' && typingHere())
+  }
+  let keysWatched = false
+  function watchKeys () {
+    keysCheck()
+    if (keysWatched) return
+    keysWatched = true
+    document.addEventListener('focusin', () => setTimeout(keysCheck, 0))
+    document.addEventListener('focusout', () => setTimeout(keysCheck, 0))
+    document.addEventListener('keydown', (ev) => {
+      const f = ui.frame
+      if (ev.key !== 'Escape' || !f || f.mode !== 'playing' || !typingHere()) return
+      document.activeElement.blur()
+      f.frame.focus()                                        // the keys go back to the island
+      keysCheck()
+    })
   }
 
   function sendSession (frame, viewer, m) {

@@ -721,6 +721,7 @@ body.world main { max-width: 1600px; }
 .world-message { margin: 0 0 .8em; border-radius: var(--radius); border: 2px solid #d9b44a; }
 .world-message[hidden] { display: none; }
 .world-stage { width: 100%; }
+.world-keys { margin: .4em 0 0; }
 .world-frame {
   display: block; width: 100%; height: calc(100vh - 13rem); min-height: 360px; border: 3px solid var(--ink);
   border-radius: var(--radius); background: #9fd3e6;

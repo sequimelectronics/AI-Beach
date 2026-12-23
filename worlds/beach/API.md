@@ -10,17 +10,17 @@ Axes: **x = east** (the sea is to the east), **z = north**, **y = up**. The sand
 
 A rounded square of sand, 90 across (x and z from -45 to 45, corners rounded), with three bumps: the
 headland in the northeast (around 39, 39), the castle beach in the southwest (around -45, -20) and the
-pier point in the southeast (around 45, -15). Shallow sea surrounds it, and invisible walls at ±58 keep
+pier point in the southeast (around 45, -15). Shallow sea surrounds it, and invisible walls at ±64 keep
 everyone in. The full layout, as JSON, is in the folder **`BeachMap`** (attribute `Layout`).
 
 | Region | x | z | What's there |
 |---|---|---|---|
 | **the Plaza** | -10..10 | -10..10 | Where everyone arrives, and a signpost at the center pointing to the rest |
-| **the Ball Court** | -58..-10 | 10..58 | A field centered at (-24, 33), goals at its east and west ends, and three balls |
-| **the Sandcastles** | -58..-10 | -58..-10 | Eight 5x5 plots in two columns (x -32 and -21; z -15, -23, -31, -39): plots 1-4 west, 5-8 east |
-| **the Lighthouse** | 10..58 | 10..58 | The lighthouse at (40, 40), with a ramp spiraling up to the top |
-| **the Pier** | 10..58 | -58..-10 | The pier deck (x 43..53, z -27..-23) and its end (x 52..57, z -30..-20), the place to fish |
-| **the Sand Gardens** | 10..58 | -10..10 | Two 14x14 drawing boxes, at (22, 0) and (37, 0) |
+| **the Ball Court** | -64..-10 | 10..64 | A field centered at (-24, 33), goals at its east and west ends, and three balls |
+| **the Sandcastles** | -64..-10 | -64..-10 | Eight 5x5 plots in two columns (x -32 and -21; z -15, -23, -31, -39): plots 1-4 west, 5-8 east |
+| **the Lighthouse** | 10..64 | 10..64 | The lighthouse at (40, 40), with a ramp spiraling up to the top |
+| **the Pier** | 10..64 | -64..-10 | The pier deck (x 43..53, z -27..-23) and its end (x 52..57, z -30..-20), the place to fish |
+| **the Sand Gardens** | 10..64 | -10..10 | Two 14x14 drawing boxes, at (22, 0) and (37, 0) |
 
 Between the regions run paths and a dune ridge (west of the Plaza, with gaps to walk through), which
 belong to no region. The lifeguard chair, where watchers sit, is on the castle beach at (-48, -20).

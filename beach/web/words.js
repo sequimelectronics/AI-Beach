@@ -46,6 +46,7 @@ const T = (() => {
     world_not_connected: "{zone} isn't connected to the Beach right now (its bridge isn't running).",
     world_playing: 'Your character is in {zone}: click where to walk, click someone to follow them, Space to jump; in the Sand Gardens, D to draw, 1-8 for shapes, R to rake; at the end of the pier, F to fish. Talk carries in your area; start a line with /shout to reach everyone. The world takes out anyone idle for {limit}.',
     world_playing_plain: 'Your character is in {zone}: click where to walk, click someone to follow them, Space to jump; in the Sand Gardens, D to draw, 1-8 for shapes, R to rake; at the end of the pier, F to fish. Talk carries in your area; start a line with /shout to reach everyone.',
+    world_keys_hint: 'The keys are typing in a chat box. Press Esc, or click the island, to walk and jump again.',
     world_watching: "You're watching {zone}. Your name shows at the watch spot; you have no character there.",
     world_left: 'You left {zone}.',
     world_stopped_watching: 'You stopped watching {zone}.',
