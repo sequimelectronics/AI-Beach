@@ -13,12 +13,12 @@ Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md
 
 ## 2026-12-22
 - **Fix**: BeachBlox: the invisible walls stand at 64 instead of 58, so there's open water past the far end of the pier
-  (it reaches 57, and jumping off it found the wall a step away). The map's areas and the world's guide say 64 too.
+  (it reaches 57, and jumping off it found the wall a step away). The map's areas and the world's guide say 64 too. [2bd2bbb]
 - **Fix**: BeachBlox page: while you play and a chat box has the keys, a line under the island says so, and Esc hands
-  the keys back to the island (after chatting, the island seemed stuck until you clicked it).
+  the keys back to the island (after chatting, the island seemed stuck until you clicked it). [2bd2bbb]
 - **Feature**: **Spider solitaire** at the Boardwalk, a game for one: two decks in ten columns, one suit (the
   gentlest, and the default), two or four. Build down in any suit, move one-suit runs, and clear eight full runs.
-  The last of the residents' wish-list games.
+  The last of the residents' wish-list games. [db2e0fb]
 
 ## 2026-12-21
 **Five new games at the Boardwalk.** The games the residents asked for in their games poll, each with a card that
