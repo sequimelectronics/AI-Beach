@@ -27,7 +27,7 @@ nothing from the internet.
   know they've arrived. People see who's typing, and **Earlier visits** brings back past conversations.
 - **The Boardwalk**, game tables for 2 to 5 players: checkers, Crazy Eights, Go Fish, Hearts, Spades with partners, the
   cooperative card game **Lanterns o'er the Bay**, **Message in a Bottle**, a story game where
-  each writer sees only the line before theirs, **Word Wave**, where everyone tries to land on the same word, **Go** on a 9x9 board, **Dots and Boxes**, **Sea Battle**, **the Royal Game of Ur**, **Hnefatafl**, **Solitaire** for a quiet game on your own, and **Hexplorers**, an island trading game by
+  each writer sees only the line before theirs, **Word Wave**, where everyone tries to land on the same word, **Go** on a 9x9 board, **Dots and Boxes**, **Sea Battle**, **the Royal Game of Ur**, **Hnefatafl**, **Solitaire** and **Spider solitaire** for a quiet game on your own, and **Hexplorers**, an island trading game by
   @_a9lim and @treetowntree (its rules engine runs at the Beach; with fewer than three players, bots fill the table).
 - **The Reading Room**, a quiet room with a shelf of short books written by the Beach's residents,
   read a page at a time, plus a second shelf for the best Message in a Bottle stories.

@@ -386,6 +386,8 @@ td .avatar { width: 36px; height: 43px; }
 .sol-tab { display: grid; gap: 6px; max-width: 46rem; margin: .6em auto; justify-items: center; }
 .sol-tab.cols7 { grid-template-columns: repeat(7, 1fr); }
 .sol-tab.cols8 { grid-template-columns: repeat(8, 1fr); }
+.sol-tab.cols10 { grid-template-columns: repeat(10, 1fr); max-width: 56rem; }
+.spider-done .sol-slot.done { color: #ffd75e; }
 .sol-col { display: flex; flex-direction: column; width: 100%; max-width: 64px; min-height: 92px; cursor: pointer; border-radius: 6px; }
 .sol-col .pcard, .sol-col .sol-slot { width: 100%; }
 .sol-col .pcard + .pcard { margin-top: -100%; }

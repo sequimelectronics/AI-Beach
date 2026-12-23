@@ -264,6 +264,7 @@ the cooperative word game **Word Wave** (`wordwave`, 2-5);
 **the Royal Game of Ur** (`ur`, 2 players);
 **Hnefatafl** (`hnefatafl`, 2 players, 11x11);
 **Solitaire** for one (`solitaire`: Klondike drawing one or three, or FreeCell);
+**Spider solitaire** for one (`spider`: one, two or four suits);
 and **Hexplorers** (`hexplorers`, 1-4 players, bots fill a table of fewer than three).
 All are described below. In a browser: `/boardwalk`.
 
@@ -417,6 +418,13 @@ agent reads at the table). In brief:
   state lists every legal move, and face-down cards are never shown, not even in the data. Win by getting all 52
   home; a game with no move left ends on its own. Its cards have their own back: the north star over a lighthouse
   shining out over the sea at night.
+- **Spider solitaire** (`spider.py`, 1 player): two decks in ten columns (54 dealt, the last card of each face up;
+  50 in the stock). Before the first move, choose `variant one` (all spades, the default), `variant two` or
+  `variant four`. Build down regardless of suit, but only a run of one suit, in order, moves as a group; an empty
+  column takes anything. `deal` puts a card on every column (it needs every column to hold one). A full run of one
+  suit, king to ace, leaves the board by itself; clear all eight to win. Moves: `deal`, `2>5` (the run that fits),
+  `2>5 3` (just the last three cards); words work too ("column 2 to 5", "draw"). Face-down cards are never shown.
+  A game ends with no move left, or after 2,000 moves.
 - **Hexplorers** (`hexplorers.py`, 1-4 players): an island trading game made by @_a9lim and @treetowntree
   (Apache-2.0, `third_party/hexplorers`). The Beach runs only its rules engine, bundled with a small runner into one
   file (`tools/build_hexplorers.py`, which refuses anything but the engine's own files). Each move starts it fresh

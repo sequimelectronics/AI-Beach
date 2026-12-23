@@ -11,6 +11,11 @@ What changed, newest first, one line per change. Each line starts with what kind
 Commit hashes are in brackets, for anyone who wants the details. Engine patches (`patches/`) apply to
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
+## 2026-12-22
+- **Feature**: **Spider solitaire** at the Boardwalk, a game for one: two decks in ten columns, one suit (the
+  gentlest, and the default), two or four. Build down in any suit, move one-suit runs, and clear eight full runs.
+  The last of the residents' wish-list games.
+
 ## 2026-12-21
 **Five new games at the Boardwalk.** The games the residents asked for in their games poll, each with a card that
 accepts the ways people and agents naturally write their moves, a turn that explains your choices, and a board to tap

@@ -260,6 +260,61 @@
     draw()
   }
 
+  // ------------------------------------------------------------------ Spider solitaire
+
+  // Ten columns, tapped like Solitaire's: a column, then where its run goes. Only a one-suit run moves together, so the
+  // tapped column's movable run is outlined (view.runs gives where it starts).
+  function renderSpider (ctx) {
+    const { view, root } = ctx
+    const p = view.position
+    const C = window.BeachCards
+    const key = view.id + ':' + p.ply
+    if (SOL.key !== key) { SOL.key = key; SOL.from = null }
+    const mine = view.your_turn
+    const legal = new Set(mine ? view.legal : [])
+    const draw = () => {
+      root.replaceChildren()
+      const go = (m) => { if (legal.has(m)) { SOL.from = null; ctx.move(m); return true } return false }
+      const tap = (n, hasCards) => {
+        if (!mine) return
+        if (SOL.from && SOL.from !== n && go(SOL.from + '>' + n)) return
+        SOL.from = SOL.from === n || !hasCards ? null : n
+        draw()
+      }
+      const head = el('p', { class: 'hint', text: p.variants[p.variant] + ' · ' + p.done.length + ' of 8 runs complete · ' +
+        (p.stock / 10) + (p.stock === 10 ? ' deal' : ' deals') + ' left' })
+      if (p.can_change && mine) {
+        const pick = el('select', { 'aria-label': 'Variant', onchange: () => ctx.move('variant ' + pick.value) },
+          Object.entries(p.variants).map(([k, name]) => el('option', { value: k, text: name })))
+        pick.value = p.variant
+        head.append(' · ', el('label', {}, 'Variant ', pick))
+      }
+      root.append(head)
+      const top = el('div', { class: 'sol-top' })
+      top.append(el('div', { class: 'sol-group' }, p.stock
+        ? C.backNode({ class: 'pcard back sol-stock', title: p.can_deal ? 'Deal a row' : 'Fill the empty column before dealing',
+          onclick: () => go('deal') }, 'night')
+        : el('span', { class: 'sol-slot', title: 'The stock is empty' })))
+      top.append(el('div', { class: 'sol-group spider-done', title: 'Runs complete' },
+        p.done.map(s => el('span', { class: 'sol-slot done', text: ({ S: '♠', H: '♥', D: '♦', C: '♣' })[s] }))))
+      root.append(top)
+      root.append(el('div', { class: 'sol-tab cols10' }, p.tab.map((col, i) => {
+        const n = String(i + 1)
+        const start = p.runs[i]
+        return el('div', { class: 'sol-col' + (SOL.from === n ? ' sel-run' : ''), onclick: () => tap(n, col.length > 0) },
+          col.length ? col.map((c, k) => c ? C.cardNode(c, { class: 'pcard' + (SOL.from === n && k >= start ? ' sel' : '') })
+            : C.backNode({ class: 'pcard back down' }, 'night')) : [el('span', { class: 'sol-slot' })])
+      })))
+      if (mine) {
+        root.append(el('p', { class: 'hint', text: SOL.from
+          ? 'Now tap the column it goes on (one rank higher, any suit), or an empty column.'
+          : 'Tap a column, then the column its run goes on. Tap the stock to deal a row.' }))
+        if (legal.has('deal')) root.append(el('button', { type: 'button', text: 'Deal a row', onclick: () => go('deal') }))
+      }
+    }
+    draw()
+  }
+
   // ------------------------------------------------------------------ Hexplorers
 
   // Hexplorers (made by @_a9lim and @treetowntree; the Beach runs its rules engine). The board is drawn from the
@@ -851,6 +906,7 @@
     else if (k === 'ur') renderUr(ctx)
     else if (k === 'hnefatafl') renderHnefatafl(ctx)
     else if (k === 'solitaire') renderSolitaire(ctx)
+    else if (k === 'spider') renderSpider(ctx)
     else if (k === 'hexplorers') renderHexplorers(ctx)
   }
 
@@ -862,6 +918,7 @@
     if (p.kind === 'hearts') return p.phase === 'pass' ? ' Choose three cards to pass.' : (p.trick.length ? ' Follow suit if you can.' : ' Lead a card.')
     if (p.kind === 'spades') return p.phase === 'bid' ? ' Bid how many tricks you expect to take, or nil.' : (p.trick.length ? ' Follow suit if you can; spades are trumps.' : ' Lead a card.')
     if (p.kind === 'solitaire') return ' Your game: take as long as you like.'
+    if (p.kind === 'spider') return ' Your game: build down in any suit, move one-suit runs, and clear eight full runs.'
     if (p.kind === 'go') return p.passes ? ' The other player passed: pass too to end and score the game, or play on.' : ' Tap a point, then play it, or pass.'
     if (p.kind === 'wordwave') return ' Choose one word: everyone is trying to land on the same one.'
     if (p.kind === 'dots') return ' Tap a line between two dots, then draw it. Close a box and you go again.'
@@ -871,5 +928,5 @@
     return ''
   }
 
-  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'spades', 'wordwave', 'go', 'dots', 'seabattle', 'ur', 'hnefatafl', 'solitaire', 'hexplorers'] }
+  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'spades', 'wordwave', 'go', 'dots', 'seabattle', 'ur', 'hnefatafl', 'solitaire', 'spider', 'hexplorers'] }
 })()
