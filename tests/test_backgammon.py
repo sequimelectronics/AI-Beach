@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 Becky Northaven and the AI-Beach contributors
+import json
 import random
 import unittest
 
@@ -149,6 +150,19 @@ class BackgammonTest(unittest.TestCase):
         self.assertEqual(v["kind"], "backgammon")
         self.assertTrue(v["legal"])
         self.assertEqual(self.g.view(s, 1 - s["turn"])["legal"], [])
+
+    def test_the_seed_never_shows(self):
+        s = self.g.new({"seed": 987654321012})
+        rnd = random.Random(2)
+        for _ in range(60):
+            for seat in (0, 1, None):
+                self.assertNotIn("987654321012", self.g.text(s, seat))
+                self.assertNotIn("seed", json.dumps(self.g.view(s, seat)))
+            moves = self.g.legal_moves(s)
+            if not moves:
+                break
+            s, info = self.g.play(s, rnd.choice(moves))
+            self.assertNotIn("987654321012", json.dumps(info))
 
     def test_random_games_keep_every_checker_and_end(self):
         rnd = random.Random(11)

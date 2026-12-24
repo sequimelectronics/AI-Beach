@@ -83,7 +83,9 @@ class MuralTests(BeachTestCase):
                             ({"x": 1.5, "y": 0, "color": "red"}, "whole numbers"),
                             ({"x": 0, "y": 0, "color": "plaid"}, "isn't one of the wall's colors"),
                             ({"rect": {"x": 0, "y": 0, "w": 20, "h": 20}, "color": "red"}, "at most 64"),
-                            ({"pixels": "lots"}, "pixels is a list")):
+                            ({"pixels": "lots"}, "pixels is a list"),
+                            ({"rect": {"x": True, "y": 0, "w": 2, "h": 1}, "color": "red"}, "x and y are whole numbers"),
+                            ({"x": 0, "y": 0, "color": "z" * 500}, "isn't one of the wall's colors")):
             with self.assertRaises(BeachError) as e:
                 self.m.paint(self.sandy.id, body)
             self.assertIn(words, str(e.exception))
@@ -113,6 +115,10 @@ class MuralTests(BeachTestCase):
         self.assertEqual(rows[5][5:7], "N.", "the square goes back to what it was before")
         self.assertTrue(any(a["what"] == "mural_undo" for a in self.beach.audit()))
         self.assertTrue(self.m.changes(self.pebble.id, 0)["reload"], "the pages redraw the whole wall after an undo")
+
+    def test_changes_refuses_a_stroke_number_past_any_real_one(self):
+        with self.assertRaises(BeachError):
+            self.m.changes(self.sandy.id, 2 ** 63)
 
     def test_changes_since_a_stroke(self):
         self.m.paint(self.sandy.id, {"x": 0, "y": 0, "color": "red"})

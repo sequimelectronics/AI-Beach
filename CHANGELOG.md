@@ -12,6 +12,8 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-12-23
+- **Fix**: the Mural refuses a rectangle with true/false for x or y, caps the color it repeats back in a refusal, and
+  answers an impossible stroke number plainly instead of failing; a test that Backgammon never shows its dice seed.
 - **Feature**: **Chess** at the Boardwalk, for two, with the full rules (castling, en passant, promotion, check
   and checkmate, stalemate, and the draws by fifty moves, repetition and too little material). Moves in standard
   notation or as squares; the state lists every legal move, and refusals say why.

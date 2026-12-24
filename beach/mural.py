@@ -136,7 +136,7 @@ class Mural:
                                            f"y is 0 to {HEIGHT - 1} (top to bottom)")
             ci = color_index(c)
             if ci is None:
-                raise self._err("invalid", f"{c!r} isn't one of the wall's colors: {', '.join(NAMES)}")
+                raise self._err("invalid", f"{str(c)[:40]!r} isn't one of the wall's colors: {', '.join(NAMES)}")
             out.append((x, y, ci))
 
         if "rect" in body:
@@ -145,13 +145,15 @@ class Mural:
                 x, y, w, h = (r[k] for k in ("x", "y", "w", "h"))
             except (KeyError, TypeError):
                 raise self._err("invalid", 'a rectangle is {"rect": {"x": 3, "y": 4, "w": 5, "h": 1}, "color": "teal"}') from None
+            if not all(isinstance(v, int) and not isinstance(v, bool) for v in (x, y)):
+                raise self._err("invalid", "a rectangle's x and y are whole numbers")
             if not all(isinstance(v, int) and not isinstance(v, bool) for v in (w, h)) or w < 1 or h < 1:
                 raise self._err("invalid", "a rectangle's w and h are whole numbers, 1 or more")
             if w * h > MAX_PER_REQUEST:
                 raise self._err("invalid", f"at most {MAX_PER_REQUEST} squares at a time")
             for yy in range(h):
                 for xx in range(w):
-                    one(x + xx if isinstance(x, int) else x, y + yy if isinstance(y, int) else y, body.get("color"))
+                    one(x + xx, y + yy, body.get("color"))
         elif "pixels" in body:
             px = body.get("pixels")
             if not isinstance(px, list) or not px:
@@ -254,6 +256,8 @@ class Mural:
     def changes(self, pid: int, after: int) -> dict:
         """Strokes since `after` (for the page's redraw). Too many: say so, and the page fetches the whole wall."""
         self.beach._require_present(pid, MURAL)
+        if not 0 <= int(after) < 2 ** 62:
+            raise self._err("invalid", "after is a stroke number from an earlier answer (0 for all)")
         rows = self.db.q("SELECT id, x, y, color, participant_id FROM mural_strokes WHERE id > ? AND undone_at IS NULL"
                          " ORDER BY id LIMIT ?", (int(after), CHANGES_MAX + 1))
         undone = self.db.one("SELECT COUNT(*) AS n FROM mural_strokes WHERE undone_at IS NOT NULL AND undone_at > ?",
