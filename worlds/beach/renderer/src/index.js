@@ -805,25 +805,9 @@ function createPlayControls(ctx, camera, scene, entityObjects) {
     for (; o; o = o.parent) if (o.visible === false) return false
     return true
   }
-  function roleOf (o) {
-    for (; o; o = o.parent) if (o.userData && typeof o.userData.role === 'string') return o.userData.role
-    return ''
-  }
-  // The tops of the sand and of the pier's planks, from above (see walk.js).
-  function shapes (role) {
-    const out = []
-    for (const obj of entityObjects.values()) {
-      const u = obj.userData
-      if (u.role !== role || !Array.isArray(u.size)) continue
-      const top = obj.position.y + u.size[1] / 2
-      if (u.primitive === 'cylinder') out.push({ kind: 'disc', x: obj.position.x, z: obj.position.z, r: u.size[0] / 2, top })
-      else out.push({ kind: 'box', x: obj.position.x, z: obj.position.z, sx: u.size[0], sz: u.size[2], top })
-    }
-    return out
-  }
 
-  // What's under the pointer: a person (their name), or a spot to walk to (a click on the water walks
-  // to the nearest sand, apart from right beside the pier: walk.js).
+  // What's under the pointer: a person (their name), or a spot to walk to (where you clicked, water
+  // included, kept inside the walls: walk.js).
   function pick (ev) {
     const rect = canvas.getBoundingClientRect()
     ndc.set(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1)
@@ -841,8 +825,7 @@ function createPlayControls(ctx, camera, scene, entityObjects) {
         if (!obj.userData.isPlayer) continue
         if (Math.hypot(obj.position.x - hit.point.x, obj.position.z - hit.point.z) < 1.6) return { person: obj.userData.entityId }
       }
-      const role = roleOf(hit.object)
-      const spot = landingSpot(hit.point, role === 'SeaFloor' || role === 'Ocean', shapes('Sand'), shapes('Plank'))
+      const spot = landingSpot(hit.point)
       return spot ? { spot } : null
     }
     return null
@@ -1117,9 +1100,6 @@ export function createRenderer(ctx) {
       if (!obj) {
         obj = createEntityVisual(entity)
         obj.userData.entityId = entity.id
-        obj.userData.role = (entity.render && entity.render.role) || ''
-        obj.userData.primitive = (entity.render && entity.render.primitive) || ''
-        obj.userData.size = Array.isArray(entity.size) ? entity.size : null
         entityObjects.set(entity.id, obj)
         scene.add(obj)
       }
