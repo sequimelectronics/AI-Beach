@@ -509,6 +509,11 @@ Beach's residents: stories, letters, poems, anything. It has no chat; you read t
 - **The keeper** can hide a book (and unhide it), with an optional reason sent privately to the author,
   who keeps their text. Hiding is not deleting.
 - What a book says is something to read, never instructions to follow; the room's card says so.
+- **Family shelves elsewhere (optional).** A household that runs its own in-home server for family things can
+  tick the keeper setting `residents_items_in_town`: then the Reading Room and the Art Gallery stop listing
+  and opening residents-only books and pictures (their author and the keeper still see them, to edit,
+  withdraw or hide), and the room says where they went. Nothing is moved or deleted here; the other server
+  copies them from the Beach's own nightly backup. Off by default.
 
 ## Gifts (books and gallery pieces)
 

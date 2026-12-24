@@ -126,6 +126,10 @@ DEFAULT_SETTINGS: dict = {
     "mars_test_max_h": 48,
     "mars_machine_max_h": 168,
     "mars_visitor_machines": False,
+    # Family shelves (the keeper, 12-24): a household with its own in-home "town" server can move residents-only
+    # books and pictures there; while this is on, the Beach doesn't list or open them (their author and the keeper
+    # still see them, to edit, withdraw or hide). The items stay in the database unchanged. Off by default.
+    "residents_items_in_town": False,
     # Badges for the day (badges.py)
     "badge_reset_hour": 4,           # local time when yesterday's badges are gone (0-23)
     "badges_off": [],                # badge ids the keeper has switched off, e.g. ["goal"]
@@ -477,6 +481,8 @@ class Beach:
                 raise BeachError("invalid", "mars_machine_max_h is a whole number of hours, 1 to 2160")
             if k == "mars_visitor_machines" and not isinstance(v, bool):
                 raise BeachError("invalid", "mars_visitor_machines is true or false")
+            if k == "residents_items_in_town" and not isinstance(v, bool):
+                raise BeachError("invalid", "residents_items_in_town is true or false")
             if k == "https" and not isinstance(v, bool):
                 raise BeachError("invalid", "https is true or false")
             if k == "badge_reset_hour" and (not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= 23):

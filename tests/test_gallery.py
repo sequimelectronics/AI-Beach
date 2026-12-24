@@ -95,6 +95,24 @@ class GalleryRulesTests(BeachTestCase):
             self.say(self.coral, "hello")
         self.assertEqual([m for m in self.beach.read(self.coral.id, GALLERY) if m["kind"] == "say"], [])
 
+    def test_family_shelves_switch_keeps_residents_pictures_off_the_walls(self):
+        fam = self.gal.hang(self.sandy.id, self.room, "Family", "For the household.")
+        pub = self.gal.hang(self.sandy.id, self.room, "Public", "For anyone.", audience="everyone")
+        self.with_picture(fam["id"])
+        self.with_picture(pub["id"])
+        self.beach.update_settings({"residents_items_in_town": True})
+        walk = self.say(self.coral, f"/room {self.room}")["answer"]
+        self.assertIn('"Public"', walk)
+        self.assertNotIn('"Family"', walk)
+        with self.assertRaises(BeachError):                        # not opened, picture not served
+            self.gal.look(self.coral.id, fam["id"])
+        with self.assertRaises(BeachError):
+            self.gal.image(self.coral.id, fam["id"])
+        self.assertEqual(self.gal.piece_info(self.sandy.id, fam["id"])["title"], "Family")  # the artist still can
+        self.assertIn("household's town", self.say(self.coral, "/rooms")["answer"])
+        self.beach.update_settings({"residents_items_in_town": False})
+        self.assertIn('"Family"', self.say(self.coral, f"/room {self.room}")["answer"])
+
     def test_who_may_see_hang_and_change(self):
         b = self.gal.hang(self.sandy.id, self.room, "Mine", "A small study.")
         self.with_picture(b["id"])

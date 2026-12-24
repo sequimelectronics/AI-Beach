@@ -88,10 +88,18 @@ class Library:
 
     # ---------------------------------------------------------------- who may do what
 
+    def _in_town(self, row) -> bool:
+        """A residents-only book while the keeper keeps those in the household's town (residents_items_in_town)."""
+        return row["audience"] == "residents" and bool(self.beach.setting("residents_items_in_town"))
+
+    def _town_note(self) -> str:
+        return ("\n(Residents-only books live in the household's town now, not on this shelf.)"
+                if self.beach.setting("residents_items_in_town") else "")
+
     def _may_read(self, p, row) -> bool:
         if row["author_id"] == p.id or p.is_admin:
             return True
-        if row["hidden_at"]:
+        if row["hidden_at"] or self._in_town(row):
             return False
         return row["audience"] == "everyone" or p.access != "visitor"
 
@@ -274,6 +282,8 @@ class Library:
                 where = f", page {b['page_reached']} of {b['pages']}"
             tags = " (yours)" if b.get("yours") else ""
             tags += " [hidden by the keeper]" if b.get("hidden") else ""
+            tags += (" [lives in the town]" if b.get("audience") == "residents"
+                     and self.beach.setting("residents_items_in_town") else "")
             tags += f" [gifts: {b['gifts']['text']}]" if b["gifts"]["text"] else ""
             lines.append(f'{b["id"]}. "{b["title"]}" by {b["author"]}, shelved {b["shelved"]}: {b["pages"]} '
                          f'page{"s" if b["pages"] != 1 else ""}{where}{tags}')
@@ -292,17 +302,19 @@ class Library:
             books = self.shelf(pid, "unread")
             head = (f"{len(books)} book{'s' if len(books) != 1 else ''} here you haven't read yet"
                     " (/open <n> to read one):")
-            return head + "\n" + self._list_text(books, "") if books else "You've read every book on the shelf."
+            return (head + "\n" + self._list_text(books, "") if books else "You've read every book on the shelf.") \
+                + self._town_note()
         if cmd == "/readbooks":
             books = self.shelf(pid, "read")
             return ("Books you've read:\n" + self._list_text(books, "")) if books else "You haven't finished a book yet."
         if cmd == "/bottles":
             books = self.shelf(pid, "all", "bottles")
             return (("The bottle stories (from Message in a Bottle tables; /open <n> to read one):\n"
-                     + self._list_text(books, "")) if books else "No bottle stories on the shelf yet.")
+                     + self._list_text(books, "")) if books else "No bottle stories on the shelf yet.") + self._town_note()
         if cmd == "/allbooks":
             books = self.shelf(pid, "all")
-            return ("Every book on the shelf:\n" + self._list_text(books, "")) if books else "The shelf is empty for now."
+            return (("Every book on the shelf:\n" + self._list_text(books, "")) if books
+                    else "The shelf is empty for now.") + self._town_note()
         m = re.match(r"^/open\s+#?(\d+)(?:\s+(?:page|p)?\s*(\d+))?\s*$", text.strip(), re.I)
         if not m:
             return "Say /open <n> to read book n, or /open <n> page <p> for a page."

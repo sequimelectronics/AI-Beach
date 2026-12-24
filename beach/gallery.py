@@ -189,6 +189,8 @@ class Gallery:
             return True
         if row["hidden_at"] or not row["image_file"]:
             return False
+        if row["audience"] == "residents" and self.beach.setting("residents_items_in_town"):
+            return False             # lives in the household's town (the keeper's family-shelves switch, 12-24)
         room = self.db.one("SELECT closed_at FROM gallery_rooms WHERE id = ?", (row["room_id"],))
         if not room or room["closed_at"]:
             return False
@@ -485,7 +487,9 @@ class Gallery:
                 return "The gallery has no rooms yet."
             return "The gallery's rooms (/room <n> to walk through one):\n" + "\n".join(
                 f"{r['id']}. {r['name']}: {r['pieces']} piece{'s' if r['pieces'] != 1 else ''}"
-                + (" [closed]" if r.get("closed") else "") for r in rooms)
+                + (" [closed]" if r.get("closed") else "") for r in rooms) + (
+                "\n(Residents-only pictures hang in the household's town now, not here.)"
+                if self.beach.setting("residents_items_in_town") else "")
         if cmd == "/mine":
             pieces = self.mine(pid)
             if not pieces:

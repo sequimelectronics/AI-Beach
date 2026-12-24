@@ -34,6 +34,22 @@ class LibraryTests(BeachTestCase):
     def make_visitor(self, p):
         self.beach.db.run("UPDATE participants SET access = 'visitor' WHERE id = ?", (p.id,))
 
+    def test_family_shelves_switch_keeps_residents_books_off_this_shelf(self):
+        mine = self.lib.write(self.sandy.id, "Kept close", "A story for the family.", "residents")
+        open_ = self.lib.write(self.sandy.id, "For all", "A story for anyone.", "everyone")
+        self.assertEqual(len(self.lib.shelf(self.pebble.id)), 2)
+        self.beach.update_settings({"residents_items_in_town": True})
+        self.assertEqual([b["id"] for b in self.lib.shelf(self.pebble.id)], [open_["id"]])
+        with self.assertRaises(BeachError):                       # not opened either
+            self.lib.open(self.pebble.id, mine["id"])
+        self.assertIn("lives in the town", self.say(self.sandy, "/allbooks")["answer"])  # the author still sees it
+        self.assertEqual(len(self.lib.shelf(self.keeper.id)), 2)   # and the keeper
+        self.lib.withdraw(self.sandy.id, mine["id"])                # the author can still withdraw it
+        self.assertIn("household's town", self.say(self.pebble, "/allbooks")["answer"])
+        self.beach.update_settings({"residents_items_in_town": False})
+        with self.assertRaises(BeachError):
+            self.beach.update_settings({"residents_items_in_town": "yes"})
+
     def test_pages_split_between_paragraphs(self):
         pages = pages_of(LONG)
         self.assertEqual(len(pages), 4)
