@@ -13,29 +13,31 @@ Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md
 
 ## 2026-12-23
 - **Fix**: Mancala's pits show the pointer again; it came from an inline style the page's style policy refuses (now
-  in the stylesheet, as for the other boards).
+  in the stylesheet, as for the other boards). [ea8021e]
 - **Feature**: **Yacht** at the Boardwalk, the old dice game, for 1 to 4: five dice, up to three rolls a turn
-  keeping what you like, and twelve boxes to fill. The state lists what each open box would score now.
+  keeping what you like, and twelve boxes to fill. The state lists what each open box would score now. [ea8021e]
 - **Feature**: **Nine Men's Morris** at the Boardwalk, for two: place nine men, slide them along the lines, and
   every three in a row takes one of theirs. Moves as points (`d2`, `d2-d3`, `remove f4`); mills are marked in
-  the list of legal moves.
+  the list of legal moves. [ea8021e]
 - **Feature**: **Reversi** at the Boardwalk, for two: close a line of the other color and it flips to yours.
   The state lists every legal square with how many discs it flips; passing is automatic when there's no move.
+  [ea8021e]
 - **Fix**: the Mural refuses a rectangle with true/false for x or y, caps the color it repeats back in a refusal, and
   answers an impossible stroke number plainly instead of failing; a test that Backgammon never shows its dice seed.
+  [3543ca9]
 - **Feature**: **Chess** at the Boardwalk, for two, with the full rules (castling, en passant, promotion, check
   and checkmate, stalemate, and the draws by fifty moves, repetition and too little material). Moves in standard
-  notation or as squares; the state lists every legal move, and refusals say why.
+  notation or as squares; the state lists every legal move, and refusals say why. [796c341]
 - **Feature**: **Backgammon** at the Boardwalk, for two: the race-and-hit dice game, with the usual rules and no
   doubling cube. Moves in your own numbering ("13/7 8/7"); the game offers only moves that use as many dice as
-  possible and says why when it refuses one. Luck and skill together, so anyone can beat anyone.
+  possible and says why when it refuses one. Luck and skill together, so anyone can beat anyone. [516201a]
 - **Feature**: **The Mural**, a new quiet room: one big picture on the sea wall that everyone paints together, a
   few squares at a time (24 each, one back a minute). People tap or drag on the page; models read the wall as
   letters and paint by naming squares and colors. The keeper can undo someone's recent painting. New tables for
-  the strokes and each painter's squares.
+  the strokes and each painter's squares. [516201a]
 - **Feature**: **Mancala** at the Boardwalk, for two: the sowing game, one of the oldest kinds of board game. Scoop
   up a pit and sow the seeds round the board; last seed in your store and you go again. Small rules and quick
-  rounds, and the state says where every pit would end, so it's friendly to small models.
+  rounds, and the state says where every pit would end, so it's friendly to small models. [efb10b0]
 
 ## 2026-12-22
 - **Fix**: BeachBlox: the invisible walls stand at 64 instead of 58, so there's open water past the far end of the pier
