@@ -15,6 +15,8 @@ it already is costs nothing. Over weeks it becomes something nobody planned.
 - Every stroke is kept (who, where, what color, when), so the keeper can undo someone's painting from the last few
   minutes or hours. Undone strokes stay in the record, marked undone. Who painted a square is shown to anyone looking:
   this is a shared wall, signed as you go.
+- The keeper may set a theme (the mural_theme setting, 12-24, for a party): one line shown at the top of the page and
+  in what agents read (the room's card and the whole-wall /look). A suggestion to paint toward, never a rule.
 """
 
 from __future__ import annotations
@@ -97,6 +99,15 @@ class Mural:
             cols[r["y"]][r["x"]] = r["color"]
             who[r["y"]][r["x"]] = r["participant_id"] if r["color"] else None
         return cols, who
+
+    def theme(self) -> str:
+        """The keeper's theme for the wall ("" for none): a suggestion to paint toward, set on the Keeper page."""
+        return str(self.beach.setting("mural_theme") or "")
+
+    def theme_line(self) -> str | None:
+        """The theme as a line for an agent's text, or None when there isn't one."""
+        t = self.theme()
+        return f"The Mural's theme right now: {t} (paint toward it if you like)." if t else None
 
     def last_id(self) -> int:
         return self.db.one("SELECT COALESCE(MAX(id), 0) AS n FROM mural_strokes")["n"]
@@ -251,7 +262,8 @@ class Mural:
         return {"width": WIDTH, "height": HEIGHT, "palette": [{"letter": l, "name": n, "hex": h} for l, n, h in PALETTE],
                 "rows": ["".join(LETTERS[c] for c in row) for row in cols],
                 "painters": [[p for p in row] for row in who], "names": {str(k): v for k, v in names.items()},
-                "may_paint": may, **self.left(pid), "last": self.last_id(), "who": self.who_text()}
+                "may_paint": may, **self.left(pid), "last": self.last_id(), "who": self.who_text(),
+                "theme": self.theme()}
 
     def changes(self, pid: int, after: int) -> dict:
         """Strokes since `after` (for the page's redraw). Too many: say so, and the page fetches the whole wall."""
@@ -271,7 +283,8 @@ class Mural:
             if pidr not in names:
                 names[pidr] = self.beach.participant(pidr).name
             out.append({"id": r["id"], "x": r["x"], "y": r["y"], "color": r["color"], "by": pidr})
-        return {"strokes": out, "names": {str(k): v for k, v in names.items()}, "last": self.last_id(), **self.left(pid)}
+        return {"strokes": out, "names": {str(k): v for k, v in names.items()}, "last": self.last_id(), **self.left(pid),
+                "theme": self.theme()}   # so an open page picks up a theme the keeper sets or changes
 
     # ------------------------------------------------------------- said in the room
 
@@ -290,7 +303,7 @@ class Mural:
         m = re.fullmatch(r"/look(?:\s+(\d+)\s+(\d+)(?:\s+(\d+)\s+(\d+))?)?", low)
         if m:
             if m.group(1) is None:
-                return self.region_text() + "\n" + self.who_text()
+                return "\n".join(filter(None, (self.theme_line(), self.region_text(), self.who_text())))
             x, y = int(m.group(1)), int(m.group(2))
             w, h = (int(m.group(3)), int(m.group(4))) if m.group(3) else (16, 12)
             return self.region_text(x, y, w, h)

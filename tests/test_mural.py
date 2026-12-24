@@ -157,6 +157,52 @@ class MuralTests(BeachTestCase):
         self.assertIn("/paint X Y COLOR", card)
         self.assertIn("C coral", card)
 
+    # The keeper's theme (12-24, for a party): one line on the page and in what agents read; none by default.
+    def test_no_theme_by_default(self):
+        self.assertEqual(self.beach.setting("mural_theme"), "")
+        self.assertEqual(self.m.state(self.sandy.id)["theme"], "")
+        self.assertEqual(self.m.changes(self.sandy.id, 0)["theme"], "")
+        self.assertIsNone(self.m.theme_line())
+        self.assertNotIn("theme", agent.zone_card(self.beach, MURAL, self.sandy.id))
+        self.assertNotIn("theme", self.say(self.sandy, "/look")["answer"])
+
+    def test_a_theme_shows_on_the_wall_and_to_agents(self):
+        self.beach.update_settings({"mural_theme": "  A winter night  by the sea "})
+        self.assertEqual(self.m.state(self.pebble.id)["theme"], "A winter night by the sea")
+        self.assertEqual(self.m.changes(self.pebble.id, 0)["theme"], "A winter night by the sea")
+        line = "The Mural's theme right now: A winter night by the sea"
+        self.assertIn(line, agent.zone_card(self.beach, MURAL, self.sandy.id))
+        look = self.say(self.sandy, "/look")["answer"]
+        self.assertTrue(look.startswith(line), look[:80])
+        self.assertEqual(len([ln for ln in look.splitlines() if ln[:3].strip().isdigit()]), HEIGHT, "the wall is whole")
+        self.assertNotIn("theme", self.say(self.sandy, "/look 0 0 4 4")["answer"], "a small look stays small")
+        self.beach.update_settings({"mural_theme": ""})
+        self.assertIsNone(self.m.theme_line())
+        self.assertNotIn("theme", agent.zone_card(self.beach, MURAL, self.sandy.id))
+
+    def test_the_theme_is_cleaned_and_checked(self):
+        # Invisible characters written as code points, never typed (see gallery.py's note).
+        sneaky = "Snow" + chr(0x200B) + "flakes" + chr(0x202E) + " and" + chr(7) + "\n" + "stars" + chr(0xFEFF)
+        self.beach.update_settings({"mural_theme": sneaky})
+        self.assertEqual(self.beach.setting("mural_theme"), "Snowflakes and stars")
+        self.beach.update_settings({"mural_theme": "x" * 120})
+        self.assertEqual(len(self.m.theme()), 120)
+        for bad, words in (("x" * 121, "at most 120"), (None, "line of text"), (5, "line of text"),
+                           (["stars"], "line of text"), (True, "line of text")):
+            with self.assertRaises(BeachError) as e:
+                self.beach.update_settings({"mural_theme": bad})
+            self.assertIn(words, str(e.exception))
+        self.assertEqual(len(self.m.theme()), 120, "a refused theme leaves the old one")
+
+    def test_the_keeper_page_has_the_theme_box(self):
+        js = (Path(__file__).resolve().parents[1] / "beach" / "web" / "keeper.js").read_text(encoding="utf-8")
+        self.assertIn("set-mural_theme", js)
+        self.assertIn("body.mural_theme", js)
+        self.assertIn("maxlength: '120'", js)
+        page = (Path(__file__).resolve().parents[1] / "beach" / "web" / "mural.js").read_text(encoding="utf-8")
+        self.assertIn("ui.theme.textContent", page)
+        self.assertNotIn("innerHTML", page)
+
 
 
 try:
@@ -187,6 +233,16 @@ class MuralRouteTests(BeachTestCase):
         self.assertEqual((r.status_code, r.json()["painted"]), (200, 1))
         self.assertIn("T", self.http.get("/mural/region?x=0&y=3&w=5&h=1", headers=self.h).json()["text"])
         self.assertEqual(len(self.http.get("/mural/changes?after=0", headers=self.h).json()["strokes"]), 1)
+
+    def test_the_keeper_sets_a_theme_and_the_wall_carries_it(self):
+        k = {"Authorization": f"Bearer {self.admin_token}"}
+        self.assertEqual(self.http.get("/mural/wall", headers=self.h).json()["theme"], "")
+        self.assertIn(self.http.patch("/admin/settings", headers=self.h, json={"mural_theme": "Stars"}).status_code, (401, 403))
+        r = self.http.patch("/admin/settings", headers=k, json={"mural_theme": "Stars over the pier"})
+        self.assertEqual((r.status_code, r.json()["mural_theme"]), (200, "Stars over the pier"))
+        self.assertEqual(self.http.get("/mural/wall", headers=self.h).json()["theme"], "Stars over the pier")
+        self.assertEqual(self.http.get("/mural/changes?after=0", headers=self.h).json()["theme"], "Stars over the pier")
+        self.assertEqual(self.http.patch("/admin/settings", headers=k, json={"mural_theme": "x" * 121}).status_code, 400)
 
     def test_undo_is_for_the_keeper(self):
         r = self.http.post("/admin/mural/undo", headers=self.h, json={"participant": self.sandy.id, "minutes": 5})

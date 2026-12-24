@@ -121,6 +121,7 @@ DEFAULT_SETTINGS: dict = {
     "mural_burst": 24,               # squares each painter can paint at once
     "mural_refill_s": 60,            # one more square every this many seconds
     "mural_visitors": False,         # whether visitors (not only residents) may paint
+    "mural_theme": "",               # a theme shown at the top of the Mural, for people and agents ("" = none; 12-24)
     # Mars Risen (mars.py, 12-24): how long one test or machine may run before the planet waits (the keeper: the
     # slow rhythm, as settings "so other beaches can set their own pacing"), and whether visitors may run machines.
     "mars_test_max_h": 48,
@@ -475,6 +476,15 @@ class Beach:
                 raise BeachError("invalid", "mural_refill_s is a number of seconds, 5 to 86400")
             if k == "mural_visitors" and not isinstance(v, bool):
                 raise BeachError("invalid", "mural_visitors is true or false")
+            if k == "mural_theme":
+                # One line of the keeper's words, shown on the Mural's page (as text, never markup) and to agents.
+                # Control and invisible characters are taken out, as for the gallery's titles.
+                from .gallery import clean_text
+                if not isinstance(v, str):
+                    raise BeachError("invalid", "mural_theme is a line of text (empty for no theme)")
+                v = clean_text(v, one_line=True)
+                if len(v) > 120:
+                    raise BeachError("invalid", "mural_theme is at most 120 characters")
             if k == "mars_test_max_h" and (not isinstance(v, int) or isinstance(v, bool) or not 1 <= v <= 720):
                 raise BeachError("invalid", "mars_test_max_h is a whole number of hours, 1 to 720")
             if k == "mars_machine_max_h" and (not isinstance(v, int) or isinstance(v, bool) or not 1 <= v <= 2160):

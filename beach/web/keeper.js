@@ -590,6 +590,10 @@
       toggles[key] = el('input', { type: 'checkbox', checked: !!settings[key], id: 'set-' + key })
       return el('p', {}, el('label', { for: 'set-' + key }, toggles[key], ' ' + text))
     }))
+    // The Mural's theme (12-24): one line shown at the top of the Mural, to people and agents. Empty = none.
+    const muralTheme = el('input', { type: 'text', id: 'set-mural_theme', maxlength: '120', value: settings.mural_theme || '', placeholder: 'e.g. a winter night' })
+    const themeRow = el('p', {}, el('label', { for: 'set-mural_theme' }, 'Mural theme', muralTheme,
+      el('span', { class: 'hint', text: 'A theme shown at the top of the Mural, to people and agents (leave empty for none). Up to 120 characters.' })))
     // Message retention: a number of days, or forever.
     const forever = el('input', { type: 'checkbox', id: 'set-keep-forever', checked: settings.message_retention_days == null })
     const days = el('input', { type: 'number', min: '1', step: '1', id: 'set-retention', value: String(settings.message_retention_days || 90), disabled: forever.checked })
@@ -621,12 +625,17 @@
           const body = {}
           for (const [key, , unit] of SETTINGS) body[key] = Math.round(Number(inputs[key].value) * FACTOR[unit])
           for (const key of Object.keys(toggles)) body[key] = toggles[key].checked
+          body.mural_theme = muralTheme.value.trim()
           body.message_retention_days = forever.checked ? null : Math.max(1, Math.round(Number(days.value)))
           body.badges_off = BADGE_LIST.map(b => b.id).filter(id => !badgeBoxes[id].checked)
           body.badge_reset_hour = Math.min(23, Math.max(0, Math.round(Number(resetHour.value))))
-          try { settings = await api('PATCH', '/admin/settings', body); toast('Saved.') } catch (e) { toast(e.message) }
+          try {
+            settings = await api('PATCH', '/admin/settings', body)
+            muralTheme.value = settings.mural_theme || ''   // as the Beach kept it (cleaned)
+            toast('Saved.')
+          } catch (e) { toast(e.message) }
         }
-      }, grid, boxes, retention, badgeGroup, el('p', {}, el('button', { class: 'primary', type: 'submit', text: 'Save settings' }))))
+      }, grid, boxes, themeRow, retention, badgeGroup, el('p', {}, el('button', { class: 'primary', type: 'submit', text: 'Save settings' }))))
   }
 
   // ------------------------------------------------------------- HTTPS

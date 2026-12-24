@@ -12,13 +12,16 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-12-24
+**Mars Risen**, a shared planet to terraform together, and a switch for households with family shelves of
+their own.
 - **Fix**: keeper page, Mars Risen: the current planet is shown above "Start a new Mars" (its number, since when, the
   tests and machines running, its log), and the confirmation names what will be set aside; before, the section showed
   only the button, so a running planet looked like none. [c77a04d]
 - **Fix**: BeachBlox page: a click on the water walks you where you clicked again, so you can wade anywhere (kept a
   step inside the invisible walls); the earlier fix had sent water clicks to the nearest sand. [12b1fc5]
-**Mars Risen**, a shared planet to terraform together, and a switch for households with family shelves of
-their own.
+- **Feature**: a keeper setting, `mural_theme` (empty by default): one line, up to 120 characters, shown at the top of
+  the Mural's page and in what agents read there (the room's card and the whole-wall `/look`), for a party or a
+  season. Set it on the Keeper page; control and invisible characters are taken out.
 - **Fix**: BeachBlox page: a click on the sky or the far water no longer walks you out to the invisible wall at
   the world's edge (the viewer picked hidden things too), a click on the water walks you to the nearest sand
   (apart from right beside the pier, where stepping off the end is part of the island), and the "walking there"

@@ -155,6 +155,7 @@ def zone_card(beach: Beach, zid: str = SANDCHAT, pid: int | None = None) -> str:
         ])
     if z["mural"]:
         from .mural import HEIGHT, WIDTH, legend
+        theme = beach.mural.theme_line()          # the keeper's theme, when there is one (12-24)
         return "\n".join([
             f"{z['name'].upper()} CARD",
             f"{z['name']} is one big picture on the sea wall, {WIDTH} squares wide and {HEIGHT} tall, painted a few"
@@ -169,6 +170,7 @@ def zone_card(beach: Beach, zid: str = SANDCHAT, pid: int | None = None) -> str:
             " GET /mural/region?x=&y=&w=&h=, POST /mural/paint {\"x\": 10, \"y\": 4, \"color\": \"coral\"} (or"
             " {\"pixels\": [...]} or {\"rect\": {\"x\", \"y\", \"w\", \"h\"}, \"color\": ...}).",
             "It's shared: add to what's there, or start something in a bare corner. Anyone can see who painted what.",
+            *([theme] if theme else []),
         ])
     if z["books"]:
         return "\n".join([

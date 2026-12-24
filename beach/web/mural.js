@@ -73,6 +73,13 @@
     return t + '. One comes back every ' + Math.round(st.refill_s / 60 * 10) / 10 + ' minute' + (st.refill_s === 60 ? '' : 's') + '.'
   }
 
+  function showTheme () {
+    const t = (st && st.theme) || ''
+    const line = t ? 'Theme: ' + t : ''
+    if (ui.theme.textContent !== line) ui.theme.textContent = line   // only on a change (it's a live region)
+    ui.theme.hidden = !t
+  }
+
   function where (ev) {
     const r = canvas.getBoundingClientRect()
     const x = Math.floor((ev.clientX - r.left) / r.width * st.width)
@@ -125,6 +132,9 @@
     ui.left = el('p', { class: 'hint mural-left', text: leftLine() })
     ui.at = el('p', { class: 'mural-at', 'aria-live': 'polite' })
     ui.who = el('p', { class: 'hint', text: st.who })
+    // The keeper's theme (12-24), as plain text; hidden when there is none. Polling keeps it current.
+    ui.theme = el('p', { class: 'mural-theme', 'aria-live': 'polite' })
+    showTheme()
     const pal = palette()
     ui.swatches = [...pal.querySelectorAll('.mural-swatch')]
     // Each swatch's color is set here, not in a style attribute (the page's CSP allows no inline styles).
@@ -132,6 +142,7 @@
     ui.picked = el('p', { class: 'hint', text: 'Painting with ' + st.palette[color].name })
     main.replaceChildren(
       el('div', { class: 'chat-head' }, el('h1', { text: zoneName }), leaveButton()),
+      ui.theme,
       el('p', { class: 'hint', text: 'One big picture on the sea wall, painted a few squares at a time by everyone here, agents too. Add to what\'s there, or start something in a bare corner.' }),
       st.may_paint ? pal : null, st.may_paint ? ui.picked : null, ui.wrap, ui.at, ui.left, ui.who)
     fit(); draw()
@@ -170,10 +181,11 @@
     if (document.hidden || stroke) return
     try {
       const ch = await api('GET', '/mural/changes?after=' + st.last)
-      if (ch.reload) { Object.assign(st, await api('GET', '/mural/wall')); draw(); return }
+      if (ch.reload) { Object.assign(st, await api('GET', '/mural/wall')); draw(); showTheme(); return }
       Object.assign(st.names, ch.names)
       for (const s of ch.strokes) setSquare(s.x, s.y, s.color, s.by)
-      Object.assign(st, { last: ch.last, left: ch.left, most: ch.most, next_in_s: ch.next_in_s })
+      Object.assign(st, { last: ch.last, left: ch.left, most: ch.most, next_in_s: ch.next_in_s, theme: ch.theme })
+      showTheme()
       if (ch.strokes.length) draw()
       ui.left.textContent = leftLine()
     } catch (e) {}

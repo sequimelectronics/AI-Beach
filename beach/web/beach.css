@@ -461,6 +461,7 @@ td .avatar { width: 36px; height: 43px; }
 .mural-swatch { display: inline-flex; align-items: center; gap: .3em; padding: .2em .55em; border-radius: 999px; border: 2px solid transparent; background: rgba(255,255,255,.75); cursor: pointer; font-size: .9em; }
 .mural-swatch.on { border-color: #1f5f7a; background: #fff; font-weight: bold; }
 .mural-chip { display: inline-block; width: 1.1em; height: 1.1em; border-radius: 3px; border: 1px solid #5c3d22; }
+.mural-theme { margin: .2em 0 .4em; font-size: 1.15em; font-weight: bold; color: #7a3b12; }
 .mural-at { min-height: 1.4em; margin: .2em 0; font-variant-numeric: tabular-nums; }
 .mancala-info { text-align: center; color: #f4ecd8; }
 .reversi-board { width: min(100%, 32rem); height: auto; }
