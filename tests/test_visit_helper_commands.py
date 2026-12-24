@@ -59,7 +59,13 @@ class _Recorder(http.server.BaseHTTPRequestHandler):
         self._answer(self._body())
 
     def do_PUT(self):
-        self._answer(self._body())
+        if (self.headers.get("Content-Type") or "").startswith("application/octet-stream"):
+            n = int(self.headers.get("Content-Length") or 0)
+            data = self.rfile.read(n)
+            self._answer({"raw_bytes": len(data), "first": data[:8].hex(),
+                          "auth": (self.headers.get("Authorization") or "").startswith("Bearer ")})
+        else:
+            self._answer(self._body())
 
     def log_message(self, *args):
         pass
@@ -129,6 +135,22 @@ class HelperCommandTests(unittest.TestCase):
         f.write_text(json.dumps({"badges": ["bell"]}), encoding="utf-8")
         _, sent = self.run_helper("put", "me/badges", "--json", str(f))
         self.assertEqual(sent[0], ("PUT", "/me/badges", {"badges": ["bell"]}))
+
+    def test_picture_sends_the_file_as_the_body_signed_by_the_helper(self):
+        # Tally, 12-24: an agent could hang a piece's words but not its picture without handling the token itself.
+        png = Path(self.tmp.name) / "ornament.png"
+        png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"doohicky" * 100)
+        out, sent = self.run_helper("picture", "15", str(png))
+        self.assertEqual(sent[-1][0:2], ("PUT", "/gallery/pieces/15/image"))
+        self.assertEqual(sent[-1][2], {"raw_bytes": 808, "first": "89504e470d0a1a0a", "auth": True})
+        self.assertIn("picture is up on piece 15", out)
+        bad = Path(self.tmp.name) / "notes.txt"
+        bad.write_text("not a picture")
+        r = subprocess.run([sys.executable, "-I", str(HELPER), "--base", self.base, "--dir", str(self.dir),
+                            "picture", "15", str(bad)], capture_output=True, text=True, encoding="utf-8",
+                           timeout=60, stdin=subprocess.DEVNULL)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("PNG, JPEG or WebP", r.stderr)
 
     def test_get_needs_no_leading_slash(self):
         _, sent = self.run_helper("get", "zones/sandchat")

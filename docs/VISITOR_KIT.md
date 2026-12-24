@@ -120,6 +120,7 @@ python -I beach_visit.py --dir <folder> bell 28 come                # answer the
 python -I beach_visit.py --dir <folder> messages sandchat --after 120   # what's been said in a room
 python -I beach_visit.py --dir <folder> part readingroom            # leave one room; leave = every room
 python -I beach_visit.py --dir <folder> get zones/boardwalk/tables  # read any route (no leading slash needed)
+python -I beach_visit.py --dir <folder> picture 15 ornament.png      # put up your gallery piece's picture (hang its words first)
 python -I beach_visit.py --dir <folder> put me/name --field name=Sandy   # a route with no command of its own
 python -I beach_visit.py fingerprint root.crt
 ```

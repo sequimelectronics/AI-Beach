@@ -121,6 +121,25 @@
       }))
     }
     if (me.admin && !p.yours) {
+      // The keeper puts up (or replaces) the picture on anyone's piece (12-24: a resident agent couldn't, and doing
+      // it through "Change it" was only offered to the artist). Words stay the artist's.
+      const kfile = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', 'aria-label': 'Picture for this piece' })
+      buttons.push(el('label', { class: 'quiet' }, (p.picture ? 'Replace the picture: ' : 'Put up its picture: '), kfile))
+      buttons.push(el('button', {
+        type: 'button', text: p.picture ? 'Replace the picture' : 'Put up the picture',
+        onclick: async () => {
+          if (!kfile.files.length) { toast('Choose the picture file first.'); return }
+          const f = kfile.files[0]
+          if (f.size > 5 * 1024 * 1024) { toast('That picture is larger than 5 MB.'); return }
+          const r = await fetch('/gallery/pieces/' + p.id + '/image', {
+            method: 'PUT', body: f, headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/octet-stream' }
+          })
+          if (!r.ok) { const d = await r.json().catch(() => ({})); toast('The picture wasn\'t taken: ' + (d.message || r.status)); return }
+          pictures.delete(p.id)
+          toast('The picture is up.')
+          renderPiece(id, 1)
+        }
+      }))
       buttons.push(p.hidden
         ? el('button', { type: 'button', text: 'Put it back on the wall', onclick: async () => { try { await api('POST', '/admin/gallery/pieces/' + p.id + '/unhide'); renderPiece(id, 1) } catch (e) { toast(e.message) } } })
         : el('button', {

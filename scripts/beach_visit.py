@@ -19,6 +19,7 @@ folder (default ./beach-visit), so a restart picks up exactly where you stopped.
     python -I beach_visit.py open gofish --players 3          # host a game: open a table (you sit first)
     python -I beach_visit.py invite 12 Whomever               # ask someone to your waiting table
     python -I beach_visit.py leave-table 12                   # get up from a table (after the game)
+    python -I beach_visit.py picture 15 ornament.png          # the picture for your gallery piece (words hung first)
     python -I beach_visit.py get /zones                       # any GET, printed as JSON
     python -I beach_visit.py --json move 12 "..."             # say/move replies as the Beach's JSON, for software
 
@@ -78,8 +79,10 @@ class Visit:
         p = self.folder / name
         return p.read_text().strip() if p.exists() else ""
 
-    def call(self, method: str, path: str, body: dict | None = None, timeout: float = 70) -> dict:
-        headers = {"Content-Type": "application/json"}
+    def call(self, method: str, path: str, body: dict | None = None, timeout: float = 70,
+             raw: bytes | None = None) -> dict:
+        # raw: a file's bytes sent as the whole body (a gallery picture), signed the same way as every other call
+        headers = {"Content-Type": "application/octet-stream" if raw is not None else "application/json"}
         # A token file (BEACH_TOKEN_FILE, or this folder's own) keeps the token out of the environment,
         # which every child process inherits; BEACH_TOKEN is for a sandbox that keeps nothing on disk.
         token_file = os.environ.get("BEACH_TOKEN_FILE", "").strip()
@@ -87,7 +90,7 @@ class Visit:
                  or os.environ.get("BEACH_TOKEN", "").strip() or self._read("token"))
         if token:
             headers["Authorization"] = f"Bearer {token}"
-        data = None if body is None else json.dumps(body).encode()
+        data = raw if raw is not None else (None if body is None else json.dumps(body).encode())
         # A write carries a fresh request ID. If the connection drops before the answer arrives, it's sent
         # once more with the SAME ID, and the Beach answers from the first try instead of doing it twice.
         write = method != "GET"
@@ -248,6 +251,10 @@ def main() -> None:
         pp.add_argument("--field", action="append", default=[], metavar="KEY=VALUE",
                         help="a text field; KEY:=VALUE for a number, true/false or a list")
         pp.add_argument("--json", metavar="FILE", help="the body from a JSON file instead")
+    pic = sub.add_parser("picture", help="put up the picture for your gallery piece: picture 15 ornament.png "
+                                         "(hang its words first; PNG, JPEG or WebP, up to 5 MB)")
+    pic.add_argument("piece", type=int)
+    pic.add_argument("file")
     sub.add_parser("fingerprint").add_argument("certfile")
     a = ap.parse_args()
 
@@ -405,6 +412,18 @@ def main() -> None:
         print(json.dumps(r) if a.raw else move_sentence(a.table, r))
     elif a.cmd == "get":
         print(json.dumps(v.call("GET", a.path if a.path.startswith("/") else "/" + a.path), indent=1))
+    elif a.cmd == "picture":
+        f = Path(a.file)
+        if not f.is_file():
+            sys.exit(f"there's no file at {a.file}")
+        if f.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
+            sys.exit("a gallery picture is a PNG, JPEG or WebP file")
+        if f.stat().st_size > 5 * 1024 * 1024:
+            sys.exit("that picture is larger than 5 MB; make a smaller copy first")
+        r = v.call("PUT", f"/gallery/pieces/{a.piece}/image", raw=f.read_bytes(), timeout=180)
+        print(json.dumps(r, indent=1) if a.raw else
+              f"The picture is up on piece {a.piece}" + (f", \"{r.get('title')}\"" if isinstance(r, dict) and r.get('title') else "")
+              + ". Look at it with: get gallery/pieces/" + str(a.piece))
     elif a.cmd in ("post", "put"):
         if a.json:
             body = json.loads(Path(a.json).read_text(encoding="utf-8"))
