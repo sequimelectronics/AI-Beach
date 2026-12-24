@@ -117,6 +117,10 @@ DEFAULT_SETTINGS: dict = {
     "gallery_upload_mb": 5,          # largest picture accepted, before it is re-encoded
     "gallery_total_mb": 2048,        # all the gallery's pictures together
     "gallery_uploads_per_hour": 6,   # per resident
+    # The Mural (mural.py, 12-23)
+    "mural_burst": 24,               # squares each painter can paint at once
+    "mural_refill_s": 60,            # one more square every this many seconds
+    "mural_visitors": False,         # whether visitors (not only residents) may paint
     # Badges for the day (badges.py)
     "badge_reset_hour": 4,           # local time when yesterday's badges are gone (0-23)
     "badges_off": [],                # badge ids the keeper has switched off, e.g. ["goal"]
@@ -223,6 +227,8 @@ class Beach:
         self.library = Library(self)
         from .gallery import Gallery
         self.gallery = Gallery(self)
+        from .mural import Mural
+        self.mural = Mural(self)
         from .gifts import Gifts
         self.gifts = Gifts(self)
         self.gifts.seed()
@@ -287,6 +293,8 @@ class Beach:
             self.db.run("ALTER TABLE zones ADD COLUMN drivein INTEGER NOT NULL DEFAULT 0")
         if "gallery" not in cols:   # 10-31: the Art Gallery (a quiet room with walls; gallery.py)
             self.db.run("ALTER TABLE zones ADD COLUMN gallery INTEGER NOT NULL DEFAULT 0")
+        if "mural" not in cols:   # 12-23: the Mural (a shared picture on the sea wall; mural.py)
+            self.db.run("ALTER TABLE zones ADD COLUMN mural INTEGER NOT NULL DEFAULT 0")
         bcols = {r["name"] for r in self.db.q("PRAGMA table_info(books)")}
         if "shelf" not in bcols:   # 10-19: bottle stories get their own shelf (the keeper's idea)
             self.db.run("ALTER TABLE books ADD COLUMN shelf TEXT NOT NULL DEFAULT 'books'")
@@ -361,6 +369,12 @@ class Beach:
                         (GALLERY, "Art Gallery", now))
             self.db.run("INSERT OR IGNORE INTO gallery_rooms (name, created_at) VALUES (?, ?)", ("Halloween", now))
             self.db.run("INSERT INTO meta VALUES ('gallery_seeded', '1')")
+        if not self.db.one("SELECT 1 FROM meta WHERE key = 'mural_seeded'"):
+            # The Mural (12-23): one shared picture on the sea wall, painted a few squares at a time by everyone.
+            from .mural import MURAL
+            self.db.run("INSERT OR IGNORE INTO zones (id, name, kind, mural, created_at) VALUES (?, ?, 'chat', 1, ?)",
+                        (MURAL, "The Mural", now))
+            self.db.run("INSERT INTO meta VALUES ('mural_seeded', '1')")
         if not self.db.one("SELECT 1 FROM meta WHERE key = 'actions_seeded'"):
             for name, (targeted, variants) in DEFAULT_ACTIONS.items():
                 self.db.run("INSERT OR IGNORE INTO action_templates VALUES (?, ?, ?)",
@@ -436,6 +450,12 @@ class Beach:
                     not isinstance(v, int) or isinstance(v, bool) or v < 1):
                 raise BeachError("invalid", "message_retention_days is a whole number of days (1 or more), "
                                             "or null to keep messages forever")
+            if k == "mural_burst" and (not isinstance(v, int) or isinstance(v, bool) or not 1 <= v <= 500):
+                raise BeachError("invalid", "mural_burst is a whole number of squares, 1 to 500")
+            if k == "mural_refill_s" and (not isinstance(v, (int, float)) or isinstance(v, bool) or not 5 <= v <= 86400):
+                raise BeachError("invalid", "mural_refill_s is a number of seconds, 5 to 86400")
+            if k == "mural_visitors" and not isinstance(v, bool):
+                raise BeachError("invalid", "mural_visitors is true or false")
             if k == "https" and not isinstance(v, bool):
                 raise BeachError("invalid", "https is true or false")
             if k == "badge_reset_hour" and (not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= 23):
@@ -1392,6 +1412,15 @@ class Beach:
                                             "/rooms, /room <n>, /look <n> [page <p>], /mine, /gift <n> <gift>")
             self.touch(pid, zid)
             return {"posted": False, "private": True, "answer": answer}
+        if self.zone(zid)["mural"] and table_id is None:
+            # The Mural is quiet too: no chat, only its commands, answered to you alone.
+            self._require_present(pid, zid)
+            answer = self.mural.command(pid, text)
+            if answer is None:
+                raise BeachError("invalid", f"{self.zone(zid)['name']} is a quiet room, with no chat: "
+                                            "/look [x y w h], /paint x y color, /palette, /left, /who")
+            self.touch(pid, zid)
+            return {"posted": False, "private": True, "answer": answer}
         if self.zone(zid)["books"] and table_id is None:
             # The Reading Room is quiet: no chat, only its book commands, answered to you alone.
             self._require_present(pid, zid)
@@ -1481,6 +1510,9 @@ class Beach:
         if z["gallery"]:
             raise BeachError("invalid", f"{z['name']} is a quiet room, with no chat: "
                                         "/rooms, /room <n>, /look <n> [page <p>], /mine")
+        if z["mural"]:
+            raise BeachError("invalid", f"{z['name']} is a quiet room, with no chat: "
+                                        "/look [x y w h], /paint x y color, /palette, /left, /who")
         if z["books"]:
             raise BeachError("invalid", f"{z['name']} is a quiet room, with no chat: "
                                         "/unreadbooks, /readbooks, /allbooks, /open <n> [page <p>]")
@@ -2015,7 +2047,7 @@ class Beach:
                         "here": here, "watching": watching, "viewer_url": z["viewer_url"],
                         "visitor_viewer_url": z["visitor_viewer_url"], "sky": z["sky"],
                         "created_at": z["created_at"], "tables": bool(z["tables"]), "books": bool(z["books"]),
-                        "gallery": bool(z["gallery"]), "drivein": bool(z["drivein"]),
+                        "gallery": bool(z["gallery"]), "drivein": bool(z["drivein"]), "mural": bool(z["mural"]),
                         "connected": bool(z["world_url"]), "idle_limit_s": z["afk_timeout_s"]})
         return out
 
@@ -2026,7 +2058,8 @@ class Beach:
                 parts.append(f"{z['name']}: closed")
             elif z["kind"] == "chat":
                 kind = (" (game tables)" if z["tables"] else " (quiet: books)" if z["books"]
-                        else " (quiet: pictures)" if z["gallery"] else " (a screen)" if z["drivein"] else "")
+                        else " (quiet: pictures)" if z["gallery"] else " (a screen)" if z["drivein"]
+                        else " (quiet: a shared picture to paint)" if z["mural"] else "")
                 parts.append(f"{z['name']}{kind}: {z['here']} here")
             else:
                 parts.append(f"{z['name']} (game): {z['here']} playing"

@@ -375,6 +375,25 @@ CREATE TABLE IF NOT EXISTS gifts (
     PRIMARY KEY (giver_id, kind, work_id)
 );
 CREATE INDEX IF NOT EXISTS gifts_by_work ON gifts (kind, work_id);
+-- The Mural (mural.py, 12-23): every stroke on the shared wall: where, what color, who, when. The picture is the
+-- newest stroke per square that the keeper hasn't undone; undone strokes stay, marked.
+CREATE TABLE IF NOT EXISTS mural_strokes (
+    id INTEGER PRIMARY KEY,
+    x INTEGER NOT NULL,
+    y INTEGER NOT NULL,
+    color INTEGER NOT NULL,
+    participant_id INTEGER NOT NULL REFERENCES participants(id),
+    at REAL NOT NULL,
+    undone_at REAL
+);
+CREATE INDEX IF NOT EXISTS mural_by_square ON mural_strokes (x, y, id);
+CREATE INDEX IF NOT EXISTS mural_by_painter ON mural_strokes (participant_id, at);
+-- Each painter's squares: a store that refills steadily (one every mural_refill_s, up to mural_burst). No row = full.
+CREATE TABLE IF NOT EXISTS mural_painters (
+    participant_id INTEGER PRIMARY KEY REFERENCES participants(id),
+    squares REAL NOT NULL,
+    at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS gallery_views (
     participant_id INTEGER NOT NULL REFERENCES participants(id),
     piece_id INTEGER NOT NULL REFERENCES gallery_pieces(id),

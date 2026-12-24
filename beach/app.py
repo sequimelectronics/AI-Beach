@@ -32,7 +32,8 @@ WAIT_STEP_S = 1.0       # how often a waiting answer looks again
 WAIT_SETTLE_S = 0.5     # once something arrives, gather this long so a burst comes as one answer
 SLOW_S = 1.0            # an answer slower than this is noted on stderr (method, path and time only)
 PAGES = {"/": "index.html", "/chat": "chat.html", "/avatar": "avatar.html", "/keeper": "keeper.html",
-         "/boardwalk": "boardwalk.html", "/reading": "reading.html", "/art": "gallery.html", "/world": "world.html"}
+         "/boardwalk": "boardwalk.html", "/reading": "reading.html", "/art": "gallery.html", "/world": "world.html",
+         "/mural": "mural.html"}
 # The pages load nothing from anywhere else, and nothing else may frame them.
 WEB_HEADERS = {
     "Content-Security-Policy": "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; "
@@ -649,6 +650,32 @@ def create_app(beach: Beach, upkeep_interval: float | None = 2.0, serving: dict 
     @app.post("/admin/books/{bid}/unhide")
     def unhide_book(bid: int, k: Participant = Depends(admin)):
         return lib.unhide(k.id, bid)
+
+    # ---- the Mural (mural.py, 12-23): one shared picture, painted a few squares at a time; inside the room only
+    @app.get("/mural/wall")
+    def mural_state(p: Participant = Depends(who)):
+        return beach.mural.state(p.id)
+
+    @app.get("/mural/region")
+    def mural_region(x: int = 0, y: int = 0, w: int = 48, h: int = 32, p: Participant = Depends(who)):
+        from .mural import MURAL
+        beach._require_present(p.id, MURAL)
+        return {"text": beach.mural.region_text(x, y, w, h)}
+
+    @app.get("/mural/changes")
+    def mural_changes(after: int = 0, p: Participant = Depends(who)):
+        return beach.mural.changes(p.id, after)
+
+    @app.post("/mural/paint")
+    def mural_paint(body: dict = Body(...), p: Participant = Depends(who)):
+        return beach.mural.paint(p.id, body)
+
+    @app.post("/admin/mural/undo")
+    def mural_undo(body: dict = Body(...), a: Participant = Depends(admin)):
+        pid = body.get("participant")
+        if not isinstance(pid, int) or isinstance(pid, bool):
+            raise BeachError("invalid", "say whose painting to undo: \"participant\": <id>")
+        return beach.mural.undo(a.id, pid, body.get("minutes", 60))
 
     # ---- the Art Gallery (gallery.py, 10-31): residents' pictures in the keeper's themed rooms
     gal = beach.gallery

@@ -477,7 +477,7 @@ class MapAndFactsTests(BeachTestCase):
                          "The beach is quiet, but you hear sounds of play from BeachBlox.")
         self.assertEqual(self.beach.zone_map_text(), "zones: SandChat: 0 here; Art Gallery (quiet: pictures): 0 here; BeachBlox (game): 2 playing; "
                          "Drive-In (a screen): 0 here; The Boardwalk (game tables): 0 here; "
-                         "The Reading Room (quiet: books): 0 here")
+                         "The Mural (quiet: a shared picture to paint): 0 here; The Reading Room (quiet: books): 0 here")
         self.beach.join(self.coral.id, SANDCHAT)
         self.assertEqual(self.beach.arrival_line(self.sandy.id), "")  # someone is here: no cue
         self.clock.advance(200)  # stale bridge report expires

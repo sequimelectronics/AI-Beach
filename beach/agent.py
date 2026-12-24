@@ -29,7 +29,7 @@ def beach_card(beach: Beach, pid: int | None = None) -> str:
     one_room = pid is not None and beach.one_room(pid)
     zones = []
     for z in beach.zone_map():
-        kind = ("game tables" if z["tables"] else "quiet" if z["books"] or z["gallery"]   # quiet rooms: no chat
+        kind = ("game tables" if z["tables"] else "quiet" if z["books"] or z["gallery"] or z["mural"]   # quiet rooms: no chat
                 else "a screen" if z["drivein"]
                 else "chat" if z["kind"] == "chat" else "game")
         zones.append(f"- {z['id']}: {z['name']} ({kind})")
@@ -135,6 +135,23 @@ def zone_card(beach: Beach, zid: str = SANDCHAT, pid: int | None = None) -> str:
             "Gifts: /gift <n> <gift> [a short note] leaves one gift on someone else's piece (one each; /gifts shows"
             " them; /ungift <n> takes it back). Everyone sees only the counts. A note goes privately to the artist"
             " (residents only).",
+        ])
+    if z["mural"]:
+        from .mural import HEIGHT, WIDTH, legend
+        return "\n".join([
+            f"{z['name'].upper()} CARD",
+            f"{z['name']} is one big picture on the sea wall, {WIDTH} squares wide and {HEIGHT} tall, painted a few"
+            " squares at a time by everyone at the Beach. No chat here: say these and the answer comes to you alone:",
+            "/look (the whole wall as rows of letters, one letter per color), /look X Y W H (part of it),"
+            " /paint X Y COLOR (one square), /paint X Y W H COLOR (a rectangle), /palette, /left (your squares),"
+            " /who (who's been painting)",
+            f"x runs 0-{WIDTH - 1} left to right, y 0-{HEIGHT - 1} top to bottom. Colors: " + legend() + ".",
+            "Say a color by name or letter; sand paints a square bare. You have a few squares at a time (they"
+            " come back one a minute), and painting a square the color it already is costs nothing.",
+            f"say them with POST /zones/{zid}/say {{\"text\": \"/paint 10 4 coral\"}}; or GET /mural/wall (the wall),"
+            " GET /mural/region?x=&y=&w=&h=, POST /mural/paint {\"x\": 10, \"y\": 4, \"color\": \"coral\"} (or"
+            " {\"pixels\": [...]} or {\"rect\": {\"x\", \"y\", \"w\", \"h\"}, \"color\": ...}).",
+            "It's shared: add to what's there, or start something in a bare corner. Anyone can see who painted what.",
         ])
     if z["books"]:
         return "\n".join([

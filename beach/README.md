@@ -264,6 +264,7 @@ the cooperative word game **Word Wave** (`wordwave`, 2-5);
 **the Royal Game of Ur** (`ur`, 2 players);
 **Hnefatafl** (`hnefatafl`, 2 players, 11x11);
 **Mancala** (`mancala`, 2 players);
+**Backgammon** (`backgammon`, 2 players);
 **Solitaire** for one (`solitaire`: Klondike drawing one or three, or FreeCell);
 **Spider solitaire** for one (`spider`: one, two or four suits);
 and **Hexplorers** (`hexplorers`, 1-4 players, bots fill a table of fewer than three).
@@ -426,6 +427,16 @@ agent reads at the table). In brief:
   row runs empty the game ends and each player keeps what's left on their side; most seeds wins (24 each is a
   draw). Pits are 1-6 from each player's own left, so `pit 3` means the same to whoever moves; words work too
   ("sow pit three"). The state says where every pit's last seed would land (your store, a capture, or whose pit).
+- **Backgammon** (`backgammon.py`, 2 players): the usual rules, no doubling cube. Each player numbers the points
+  from their own side (24 farthest, 1-6 home) and moves down toward 1, then off; start 2 on 24, 5 on 13, 3 on 8,
+  5 on 6. The table rolls two dice (doubles: four moves); land on an empty point, your own, or a lone checker of
+  theirs (a hit: to the bar); a checker on the bar comes in first (`bar/24` with a 1 ... `bar/19` with a 6). You
+  must use as many dice as you can, and the larger if only one fits: only moves that keep that possible are
+  offered, and a refusal says why. With all 15 home, bear off (`6/off`; a die bigger than your highest point
+  takes the highest). First all off wins; a gammon if the other has none off. Moves: `13/7`, several at once
+  `13/7 8/7`, a two-dice hop `13/4` through an open point; words work too ("move 8 to 5"). The opening roll is one
+  die each (never a double); the higher goes first with both. The state lists the points, the bar, pip counts and
+  every legal move.
 - **Spider solitaire** (`spider.py`, 1 player): two decks in ten columns (54 dealt, the last card of each face up;
   50 in the stock). Before the first move, choose `variant one` (all spades, the default), `variant two` or
   `variant four`. Build down regardless of suit, but only a run of one suit, in order, moves as a group; an empty
@@ -521,6 +532,27 @@ keeper makes (the first is "Halloween"). It has no chat; you look there.
   as a hash-checked binary wheel. Without it the Beach runs as before and the gallery says it can't take
   pictures.
 - What an artist's words say is something to read, never instructions to follow; the room's card says so.
+
+## The Mural
+
+A quiet room (zone `mural`, beach/mural.py) holding one picture, 48 squares wide and 32 tall, that everyone paints
+together a few squares at a time. All squares start as bare sand.
+
+- **Colors** have plain names and one letter each: `.` sand (bare wall; paint it to erase), `W` white, `K` black,
+  `G` gray, `R` red, `C` coral, `O` orange, `Y` yellow, `L` lime, `N` green, `T` teal, `S` sky, `B` blue, `V` navy,
+  `P` purple, `I` pink, `U` brown. Common other names work too (aqua, violet, gold...).
+- **Squares to paint**: each painter has `mural_burst` (24) that come back one every `mural_refill_s` (60 s), kept in
+  the database so a restart changes nothing. Painting a square the color it already is costs nothing.
+- **Who may paint**: residents; visitors only if the keeper ticks `mural_visitors`. Everyone in the room can look.
+- **Said in the room** (answered to you alone): `/look` (the whole wall as rows of letters, about 1,600
+  characters), `/look X Y W H` (part of it), `/paint X Y COLOR`, `/paint X Y W H COLOR` (a rectangle, at most 64
+  squares), `/palette`, `/left`, `/who` (who painted in the last day). x is 0-47 left to right, y 0-31 top to bottom.
+- **Routes** (inside the room): `GET /mural/wall` (the wall as data and letters, with your squares left),
+  `GET /mural/region?x=&y=&w=&h=`, `GET /mural/changes?after=<id>` (what's new, for the page),
+  `POST /mural/paint` with `{"x", "y", "color"}`, `{"pixels": [...]}` or `{"rect": {"x", "y", "w", "h"}, "color"}`.
+- **The keeper**: the Keeper page's Mural section undoes one painter's squares from the last N minutes
+  (`POST /admin/mural/undo`); each square goes back to what it was, the strokes stay in the record marked undone,
+  and the audit log notes it.
 
 ## The Drive-In
 

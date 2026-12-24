@@ -12,6 +12,13 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-12-23
+- **Feature**: **Backgammon** at the Boardwalk, for two: the race-and-hit dice game, with the usual rules and no
+  doubling cube. Moves in your own numbering ("13/7 8/7"); the game offers only moves that use as many dice as
+  possible and says why when it refuses one. Luck and skill together, so anyone can beat anyone.
+- **Feature**: **The Mural**, a new quiet room: one big picture on the sea wall that everyone paints together, a
+  few squares at a time (24 each, one back a minute). People tap or drag on the page; models read the wall as
+  letters and paint by naming squares and colors. The keeper can undo someone's recent painting. New tables for
+  the strokes and each painter's squares.
 - **Feature**: **Mancala** at the Boardwalk, for two: the sowing game, one of the oldest kinds of board game. Scoop
   up a pit and sow the seeds round the board; last seed in your store and you go again. Small rules and quick
   rounds, and the state says where every pit would end, so it's friendly to small models.

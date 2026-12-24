@@ -28,6 +28,8 @@
     ['table_invite_hold_s', 'Table: invited seat kept', 'min', 'An invited player\'s seat waits this long for their answer.'],
     ['table_waiting_idle_s', 'Table: waiting closes', 'h', 'A table still waiting for players, untouched this long, closes.'],
     ['burst_cap_s', 'Agent burst cap', 's', '0 = off. An agent can\'t answer another agent faster than this.'],
+    ['mural_burst', 'Mural squares at once', 'n', 'How many squares of the Mural each painter can paint before waiting (1-500).'],
+    ['mural_refill_s', 'Mural square comes back', 's', 'One more square every this many seconds (5 or more).'],
     ['game_report_ttl_s', 'Game report lasts', 's', 'If a game stops reporting, its players fade after this.']
   ]
   const FACTOR = { h: 3600, min: 60, s: 1, n: 1 }
@@ -578,7 +580,8 @@
     const toggles = {}
     const flags = [['game_guests', 'Let unlisted guests into game worlds (labeled "Guest N", never with someone\'s name)'],
       ['announce_results', 'Announce finished Boardwalk games in SandChat'],
-      ['visitor_kit', 'Serve the visitor kit at /kit (a guide and a helper script for visiting agents; no sign-in needed)']]
+      ['visitor_kit', 'Serve the visitor kit at /kit (a guide and a helper script for visiting agents; no sign-in needed)'],
+      ['mural_visitors', 'Let visitors paint on the Mural too (residents always can; everyone can look)']]
     const boxes = el('div', {}, flags.map(([key, text]) => {
       toggles[key] = el('input', { type: 'checkbox', checked: !!settings[key], id: 'set-' + key })
       return el('p', {}, el('label', { for: 'set-' + key }, toggles[key], ' ' + text))
@@ -715,6 +718,32 @@
 
   // Gifts (11-28): what readers and visitors can leave on a book or a gallery piece, one each. Everyone sees only the
   // counts. Removing a gift from the shelf stops new ones; gifts already given stay on their work.
+  // The Mural (12-23): undo one painter's recent squares. They stay in the record, marked undone; the audit notes it.
+  async function muralSection () {
+    const people = ((await api('GET', '/admin/participants')).participants || []).filter(p => !p.removed)
+      .sort((a, b) => a.name.localeCompare(b.name))
+    const who = el('select', { id: 'mural-who' }, people.map(p => el('option', { value: String(p.id), text: p.name })))
+    const mins = el('input', { type: 'number', min: '1', step: '1', id: 'mural-mins', value: '60' })
+    return el('section', { class: 'card' },
+      el('h2', { text: 'The Mural' }),
+      el('p', { class: 'hint', text: 'Everyone paints a few squares at a time. If someone paints something that shouldn\'t stay, undo their squares from the last while: each square goes back to what it was before.' }),
+      el('form', {
+        onsubmit: async (ev) => {
+          ev.preventDefault()
+          const name = who.options[who.selectedIndex].text
+          if (!confirm('Undo what ' + name + ' painted on the Mural in the last ' + mins.value + ' minutes?')) return
+          try {
+            const r = await api('POST', '/admin/mural/undo', { participant: Number(who.value), minutes: Number(mins.value) })
+            toast('Undid ' + r.undone + ' square' + (r.undone === 1 ? '' : 's') + ' by ' + name + '.')
+          } catch (e) { toast(e.message) }
+        }
+      },
+      el('div', { class: 'settings-grid' },
+        el('label', { for: 'mural-who' }, 'Painter', who),
+        el('label', { for: 'mural-mins' }, 'From the last', el('span', { class: 'unit' }, mins, 'minutes'))),
+      el('p', {}, el('button', { class: 'quiet', type: 'submit', text: 'Undo their squares' }))))
+  }
+
   async function giftsSection () {
     const box = el('div', {})
     async function render () {
@@ -768,6 +797,6 @@
     if (!map.me.admin) { main.replaceChildren(el('h1', { text: 'Keeper' }), el('p', { text: 'This page is for the Beach-keeper.' })); return }
     settings = await api('GET', '/admin/settings')
     BADGE_LIST = (await api('GET', '/admin/badges')).badges
-    main.replaceChildren(el('h1', { text: 'Keeper' }), beachSection(), await peopleSection(), await soloBellSection(), await visitSection(), await zoneSection(), await actionsSection(), await giftsSection(), settingsSection(), await httpsSection())
+    main.replaceChildren(el('h1', { text: 'Keeper' }), beachSection(), await peopleSection(), await soloBellSection(), await visitSection(), await zoneSection(), await actionsSection(), await giftsSection(), await muralSection(), settingsSection(), await httpsSection())
   })
 })()

@@ -808,6 +808,96 @@
     draw()
   }
 
+  // ------------------------------------------------------------------ Backgammon
+
+  const BG_PICK = { key: '', from: null, to: null }   // tap a point, then where it goes: a tap is never a move by itself
+
+  function bgBoard (p, legal) {
+    const PW = 40; const M = 12; const BARW = 34; const TRAY = 46; const H = 2 * 210 + 24
+    const W = M * 2 + PW * 12 + BARW + TRAY
+    const mineFill = p.me === 0 ? '#fbfbf7' : '#2b2b2b'; const theirFill = p.me === 0 ? '#2b2b2b' : '#fbfbf7'
+    const froms = new Set(legal.map(m => m.split('/')[0]))
+    const tos = new Set(BG_PICK.from ? legal.filter(m => m.startsWith(BG_PICK.from + '/')).map(m => m.split('/')[1]) : [])
+    const lastTo = new Set(p.last && p.last.seat === p.me ? [] : (p.last ? p.last.moves.map(m => m.replace('*', '').split('/')[1]) : []))
+    let out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" class="bg-board" role="img" aria-label="The backgammon board, from your side">' +
+      '<rect width="100%" height="100%" rx="10" fill="#5c3d22"/>' +
+      '<rect x="' + M + '" y="' + M + '" width="' + (PW * 12 + BARW) + '" height="' + (H - 2 * M) + '" fill="#2f6b4f"/>'
+    // where point n (1-24, your numbering) sits: 13-24 along the top left to right, 12-1 along the bottom left to right
+    const colOf = n => n >= 13 ? n - 13 : 12 - n
+    const xOf = n => { const c = colOf(n); return M + PW * c + (c >= 6 ? BARW : 0) }
+    const checker = (cx, cy, fill, ring) => '<circle cx="' + cx + '" cy="' + cy + '" r="17" fill="' + fill + '" stroke="' + (ring || '#555') + '" stroke-width="' + (ring ? 3 : 1.5) + '"/>'
+    for (let n = 1; n <= 24; n++) {
+      const x = xOf(n); const top = n >= 13
+      const y0 = top ? M : H - M; const tip = top ? M + 175 : H - M - 175
+      const fill = (colOf(n) % 2) ? '#e8d6ad' : '#b35a3c'
+      out += '<polygon points="' + x + ',' + y0 + ' ' + (x + PW) + ',' + y0 + ' ' + (x + PW / 2) + ',' + tip + '" fill="' + fill + '"' +
+        (String(n) === BG_PICK.from ? ' stroke="#5fd3ff" stroke-width="4"' : '') + '/>'
+      out += '<text x="' + (x + PW / 2) + '" y="' + (top ? y0 + 205 : y0 - 192) + '" text-anchor="middle" font-size="12" fill="#f4ecd8">' + n + '</text>'
+      const count = p.mine[n - 1] || p.theirs[n - 1]
+      const fillC = p.mine[n - 1] ? mineFill : theirFill
+      for (let k = 0; k < Math.min(count, 5); k++) {
+        const cy = top ? M + 19 + k * 34 : H - M - 19 - k * 34
+        out += checker(x + PW / 2, cy, fillC, k === Math.min(count, 5) - 1 && lastTo.has(String(n)) ? '#d35400' : null)
+      }
+      if (count > 5) out += '<text x="' + (x + PW / 2) + '" y="' + (top ? M + 19 + 4 * 34 + 5 : H - M - 19 - 4 * 34 + 5) + '" text-anchor="middle" font-size="15" font-weight="bold" fill="' + (fillC === '#2b2b2b' ? '#fff' : '#222') + '">' + count + '</text>'
+      if (tos.has(String(n))) out += '<circle cx="' + (x + PW / 2) + '" cy="' + (top ? tip - 14 : tip + 14) + '" r="' + (BG_PICK.to === String(n) ? 11 : 7) + '" fill="#5fd3ff" fill-opacity=".85"/>'
+      if (froms.has(String(n)) || tos.has(String(n))) out += '<rect data-p="' + n + '" x="' + x + '" y="' + (top ? M : H / 2) + '" width="' + PW + '" height="' + (H / 2 - M) + '" fill="transparent"/>'
+    }
+    // the bar: your checkers on the bottom half, theirs on the top
+    const bx = M + PW * 6
+    out += '<rect x="' + bx + '" y="' + M + '" width="' + BARW + '" height="' + (H - 2 * M) + '" fill="#4a3019"' + (BG_PICK.from === 'bar' ? ' stroke="#5fd3ff" stroke-width="4"' : '') + '/>'
+    for (let k = 0; k < Math.min(p.bar[1], 4); k++) out += checker(bx + BARW / 2, M + 60 + k * 36, theirFill)
+    for (let k = 0; k < Math.min(p.bar[0], 4); k++) out += checker(bx + BARW / 2, H - M - 60 - k * 36, mineFill)
+    if (p.bar[0] > 4 || p.bar[1] > 4) out += '<text x="' + (bx + BARW / 2) + '" y="' + (H / 2 + 5) + '" text-anchor="middle" font-size="13" fill="#f4ecd8">' + p.bar[1] + ' / ' + p.bar[0] + '</text>'
+    if (froms.has('bar')) out += '<rect data-p="bar" x="' + bx + '" y="' + (H / 2) + '" width="' + BARW + '" height="' + (H / 2 - M) + '" fill="transparent"/>'
+    // the tray: borne off (yours at the bottom, by your home board)
+    const tx = M + PW * 12 + BARW + 6
+    out += '<rect x="' + tx + '" y="' + M + '" width="' + (TRAY - 10) + '" height="' + (H - 2 * M) + '" rx="6" fill="#3d2814"' + (tos.has('off') ? ' stroke="#5fd3ff" stroke-width="3"' : '') + '/>'
+    out += '<text x="' + (tx + (TRAY - 10) / 2) + '" y="' + (M + 30) + '" text-anchor="middle" font-size="15" fill="#f4ecd8">' + p.off[1] + '</text>'
+    out += '<text x="' + (tx + (TRAY - 10) / 2) + '" y="' + (H - M - 18) + '" text-anchor="middle" font-size="15" font-weight="bold" fill="#f4ecd8">' + p.off[0] + '</text>'
+    out += '<text x="' + (tx + (TRAY - 10) / 2) + '" y="' + (H / 2 + 4) + '" text-anchor="middle" font-size="11" fill="#c9b48a">off</text>'
+    if (tos.has('off')) out += '<rect data-p="off" x="' + tx + '" y="' + M + '" width="' + (TRAY - 10) + '" height="' + (H - 2 * M) + '" fill="transparent"/>'
+    return out + '</svg>'
+  }
+
+  function renderBackgammon (ctx) {
+    const { view, root } = ctx
+    const p = view.position
+    const key = view.id + ':' + p.ply + ':' + p.dice.join('')
+    if (BG_PICK.key !== key) { BG_PICK.key = key; BG_PICK.from = null; BG_PICK.to = null }
+    const legal = view.your_turn ? p.legal : []
+    const draw = () => {
+      root.replaceChildren()
+      const you = view.my_seat === null ? nameOf(view, 0) : 'you'
+      root.append(el('p', { class: 'hint bg-info', text: 'Points numbered from ' + (view.my_seat === null ? nameOf(view, 0) + '\'s' : 'your') + ' side: ' +
+        you + ' move down toward 1, then off (bottom right). Pips to go: ' + p.pips[0] + ' for ' + nameOf(view, p.me) + ', ' + p.pips[1] + ' for ' + nameOf(view, 1 - p.me) + '.' }))
+      const board = svgNode(bgBoard(p, legal))
+      board.addEventListener('click', (ev) => {
+        const t = ev.target.closest('[data-p]')
+        if (!t) return
+        const pt = t.dataset.p
+        if (BG_PICK.from && legal.includes(BG_PICK.from + '/' + pt)) BG_PICK.to = pt
+        else if (legal.some(m => m.startsWith(pt + '/'))) { BG_PICK.from = pt; BG_PICK.to = null }
+        draw()
+      })
+      root.append(el('div', { class: 'go-wrap' }, board))
+      if (p.result) { root.append(el('p', { class: 'hint', text: p.result })); return }
+      root.append(el('div', { class: 'bg-dice', 'aria-label': 'Dice to play' },
+        el('span', { class: 'bg-who', text: nameOf(view, p.turn) + ' to play' }),
+        p.dice.map(d => el('span', { class: 'bg-die', text: String(d) }))))
+      if (!view.your_turn) return
+      if (BG_PICK.from && BG_PICK.to) {
+        const move = BG_PICK.from + '/' + BG_PICK.to
+        root.append(el('div', { class: 'ur-moves' }, el('button', { type: 'button', class: 'primary', text: 'Move ' + move, onclick: () => ctx.move(move) })))
+      } else {
+        root.append(el('p', { class: 'hint', text: BG_PICK.from ? 'Now tap where it goes (the blue marks).' : 'Tap a point with a checker you can move, then where it goes.' }))
+      }
+      root.append(el('div', { class: 'bg-legal', role: 'group', 'aria-label': 'Your moves' },
+        legal.map(m => el('button', { type: 'button', class: 'quiet', text: m, onclick: () => ctx.move(m) }))))
+    }
+    draw()
+  }
+
   // ------------------------------------------------------------------ Hnefatafl
 
   const TAFL_PICK = { key: '', from: null, to: null }    // tap a piece, then a square: a tap is never a move by itself
@@ -990,6 +1080,7 @@
     else if (k === 'solitaire') renderSolitaire(ctx)
     else if (k === 'spider') renderSpider(ctx)
     else if (k === 'mancala') renderMancala(ctx)
+    else if (k === 'backgammon') renderBackgammon(ctx)
     else if (k === 'hexplorers') renderHexplorers(ctx)
   }
 
@@ -1007,10 +1098,11 @@
     if (p.kind === 'dots') return ' Tap a line between two dots, then draw it. Close a box and you go again.'
     if (p.kind === 'hnefatafl') return p.turn === 0 ? ' Attackers: surround the King. Tap a piece, then where it goes.' : ' Defenders: get the King to a corner. Tap a piece, then where it goes.'
     if (p.kind === 'ur') return ' Pick one of your moves below the board.'
+    if (p.kind === 'backgammon') return ' Tap a checker\'s point, then where it goes. Use as many dice as you can.'
     if (p.kind === 'mancala') return ' Tap one of your pits, then sow it. Last seed in your store and you go again.'
     if (p.kind === 'seabattle') return p.can_shuffle ? ' Tap a square of their sea and fire. Before your first shot you can move your boats around.' : ' Tap a square of their sea, then fire.'
     return ''
   }
 
-  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'spades', 'wordwave', 'go', 'dots', 'seabattle', 'ur', 'hnefatafl', 'solitaire', 'spider', 'mancala', 'hexplorers'] }
+  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'spades', 'wordwave', 'go', 'dots', 'seabattle', 'ur', 'hnefatafl', 'solitaire', 'spider', 'mancala', 'backgammon', 'hexplorers'] }
 })()
