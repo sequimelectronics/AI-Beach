@@ -700,6 +700,10 @@ def create_app(beach: Beach, upkeep_interval: float | None = 2.0, serving: dict 
     def mars_start(body: dict = Body(...), p: Participant = Depends(who)):
         return beach.mars.start(p.id, body)
 
+    @app.get("/admin/mars")
+    def mars_keeper_status(a: Participant = Depends(admin)):
+        return beach.mars.keeper_status()
+
     @app.post("/admin/mars/new_planet")
     def mars_new_planet(a: Participant = Depends(admin)):
         return beach.mars.new_planet(a.id)

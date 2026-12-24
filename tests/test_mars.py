@@ -134,6 +134,20 @@ class MarsTests(BeachTestCase):
                 self.beach.update_settings({k: v})
         self.beach.update_settings({"mars_test_max_h": 24, "mars_machine_max_h": 72})
 
+    def test_the_keeper_sees_what_is_running_before_a_new_planet(self):
+        # The keeper, 12-24: the page "didn't show one running", so starting a new Mars looked harmless.
+        self.cmd(self.sandy, "/run polar_mirrors south_pole 1d")
+        self.cmd(self.pebble, "/test air_sample hellas 2h")
+        s = self.m.keeper_status()
+        self.assertEqual((s["tests_running"], s["machines_running"], s["set_aside"]), (1, 1, 0))
+        self.assertGreaterEqual(s["log_lines"], 2)
+        self.assertEqual(s["planet"], self.m.station(self.sandy.id)["planet"])
+        self.m.new_planet(self.keeper.id)
+        s2 = self.m.keeper_status()
+        self.assertEqual((s2["tests_running"], s2["machines_running"], s2["log_lines"], s2["set_aside"]),
+                         (0, 0, 0, 1))
+        self.assertNotEqual(s2["planet"], s["planet"])
+
     def test_the_keeper_starts_a_new_planet_and_the_old_one_is_kept(self):
         self.cmd(self.sandy, "/run polar_mirrors south_pole 1d")
         old = self.m.station(self.sandy.id)["planet"]
@@ -184,6 +198,13 @@ class MarsRouteTests(BeachTestCase):
         self.assertEqual(self.http.get("/mars/log", headers=self.h).json()["entries"][-1]["kind"], "started")
         r = self.http.post("/mars/start", headers=self.h, json={"action": "air_sample", "region": "atlantis", "hours": 2})
         self.assertEqual(r.status_code, 400)
+
+    def test_the_planet_status_is_for_the_keeper(self):
+        self.assertIn(self.http.get("/admin/mars", headers=self.h).status_code, (401, 403))
+        k = {"Authorization": f"Bearer {self.admin_token}"}
+        r = self.http.get("/admin/mars", headers=k)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("tests_running", r.json())
 
     def test_new_planet_is_for_the_keeper(self):
         self.assertIn(self.http.post("/admin/mars/new_planet", headers=self.h).status_code, (401, 403))

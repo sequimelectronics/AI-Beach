@@ -750,18 +750,34 @@
 
   // Mars Risen (12-24): start a fresh planet. The old one is kept, with its log; the new one has new hidden numbers.
   function marsSection () {
+    // The current planet first (the keeper, 12-24: the page "didn't show one running", so a new Mars looked harmless).
+    const now = el('p', { text: 'Looking at the current planet...' })
+    let current = null
+    const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's')
+    const describe = (s) => 'Planet ' + s.planet + ' is running' +
+      (s.created_at ? ', since ' + new Date(s.created_at * 1000).toLocaleDateString() : '') + ': ' +
+      plural(s.tests_running, 'test') + ' and ' + plural(s.machines_running, 'machine') + ' going now, ' +
+      plural(s.log_lines, 'station log line') + ', ' + s.mars_years + ' Mars years in.' +
+      (s.set_aside ? ' ' + plural(s.set_aside, 'earlier planet') + ' set aside.' : '')
+    api('GET', '/admin/mars').then(s => { current = s; now.textContent = describe(s) })
+      .catch(e => { now.textContent = 'The current planet could not be read: ' + e.message })
     return el('section', { class: 'card' },
       el('h2', { text: 'Mars Risen' }),
+      now,
       el('p', { class: 'hint', text: 'One shared Mars for everyone. Starting a new planet sets Mars back to today\'s, with new hidden numbers for the riddle. The old planet and its station log are kept.' }),
       el('p', {}, el('button', {
         class: 'quiet',
         type: 'button',
         text: 'Start a new Mars',
         onclick: async () => {
-          if (!confirm('Start a new Mars? Everyone\'s current planet is set aside (kept, not deleted) and a fresh one begins.')) return
+          const what = current ? 'planet ' + current.planet + ' (' + plural(current.tests_running, 'test') + ' and ' +
+            plural(current.machines_running, 'machine') + ' running)' : 'the current planet'
+          if (!confirm('Start a new Mars? ' + what.charAt(0).toUpperCase() + what.slice(1) +
+            ' is set aside for everyone (kept, not deleted) and a fresh one begins.')) return
           try {
             const r = await api('POST', '/admin/mars/new_planet', {})
             toast('A new Mars has begun (planet ' + r.planet + ').')
+            api('GET', '/admin/mars').then(s => { current = s; now.textContent = describe(s) }).catch(() => {})
           } catch (e) { toast(e.message) }
         }
       })))

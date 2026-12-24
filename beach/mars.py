@@ -231,6 +231,19 @@ class Mars:
 
     # ------------------------------------------------------------- the keeper
 
+    def keeper_status(self) -> dict:
+        """For the keeper page (the keeper, 12-24: she started a new Mars because the page didn't show one running):
+        the current planet, when it began, what's running on it, its log size, and the planets set aside."""
+        p = self.planet()
+        row = self.db.one("SELECT created_at FROM mars_planets WHERE id = ?", (p["id"],))
+        runs = p["state"].get("runs") or []
+        return {"planet": p["id"], "created_at": row["created_at"] if row else None,
+                "tests_running": sum(1 for r in runs if r.get("kind") == "test"),
+                "machines_running": sum(1 for r in runs if r.get("kind") != "test"),
+                "log_lines": self.db.one("SELECT COUNT(*) AS n FROM mars_log WHERE planet_id = ?", (p["id"],))["n"],
+                "mars_years": round(float(p["state"].get("clock") or 0) * mars_sim.YEARS_PER_HOUR, 2),
+                "set_aside": self.db.one("SELECT COUNT(*) AS n FROM mars_planets WHERE retired_at IS NOT NULL")["n"]}
+
     def new_planet(self, keeper_id: int) -> dict:
         """Retire the current Mars (kept, with its log) and start a fresh one with new hidden numbers."""
         now = self.beach.now()

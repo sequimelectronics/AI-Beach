@@ -12,6 +12,9 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-12-24
+- **Fix**: keeper page, Mars Risen: the current planet is shown above "Start a new Mars" (its number, since when, the
+  tests and machines running, its log), and the confirmation names what will be set aside; before, the section showed
+  only the button, so a running planet looked like none.
 - **Fix**: BeachBlox page: a click on the water walks you where you clicked again, so you can wade anywhere (kept a
   step inside the invisible walls); the earlier fix had sent water clicks to the nearest sand. [12b1fc5]
 **Mars Risen**, a shared planet to terraform together, and a switch for households with family shelves of
