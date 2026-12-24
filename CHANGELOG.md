@@ -14,7 +14,7 @@ Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md
 ## 2026-12-24
 - **Feature**: a keeper setting, `residents_items_in_town` (off by default): while it's on, the Reading Room and the
   Art Gallery don't list or open residents-only books and pictures (their author and the keeper still see them),
-  for a household that keeps family things on its own in-home server. Nothing is moved or deleted.
+  for a household that keeps family things on its own in-home server. Nothing is moved or deleted. [41bea67]
 - **Feature**: on Mars Risen each test runs once at a time across the planet: the first to start it gets it, and
   anyone else is told who started it and when its result lands. [74d25ab]
 - **Feature**: **Mars Risen**, a new room: one shared Mars that everyone terraforms together over a month or more.
