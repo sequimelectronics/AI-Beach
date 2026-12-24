@@ -91,7 +91,8 @@ def registry() -> dict[str, TableGame]:
     from .hnefatafl import Hnefatafl
     from .spades import Spades
     from .spider import Spider
-    return {g.id: g for g in (Checkers(), CrazyEights(), GoFish(), Lanterns(), Bottle(), Hearts(), WordWave(), Go(), Solitaire(), Hexplorers(), DotsAndBoxes(), SeaBattle(), RoyalGameOfUr(), Hnefatafl(), Spades(), Spider())}
+    from .mancala import Mancala
+    return {g.id: g for g in (Checkers(), CrazyEights(), GoFish(), Lanterns(), Bottle(), Hearts(), WordWave(), Go(), Solitaire(), Hexplorers(), DotsAndBoxes(), SeaBattle(), RoyalGameOfUr(), Hnefatafl(), Spades(), Spider(), Mancala())}
 
 
 GAMES = registry()

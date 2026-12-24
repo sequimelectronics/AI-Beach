@@ -726,6 +726,88 @@
     })))
   }
 
+  // ------------------------------------------------------------------ Mancala
+
+  const MANCALA_PICK = { key: '', pit: null }    // tap a pit, then sow it: a tap is never a move by itself
+  const SEA_GLASS = ['#9fd8cb', '#c6e5b3', '#f2c6a0', '#b9c7ec', '#e8b4c8', '#f4e19c', '#a7d3e8']
+
+  function mancalaBoard (p, bottom, mine) {
+    const top = 1 - bottom
+    const S = 70; const M = 10; const SW = 62
+    const W = M * 2 + SW * 2 + S * 6; const H = 2 * M + 2 * S + 24
+    let out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" class="mancala-board" role="img" aria-label="The Mancala board">' +
+      '<rect x="2" y="2" width="' + (W - 4) + '" height="' + (H - 4) + '" rx="34" fill="#9a6b3f" stroke="#5c3d22" stroke-width="3"/>'
+    const path = new Set(p.last ? p.last.path : [])
+    const seeds = (cx, cy, n, spread) => {
+      let s = ''
+      const shown = Math.min(n, 18)
+      for (let k = 0; k < shown; k++) {
+        const a = k * 2.399; const r = spread * Math.sqrt(k / Math.max(shown, 1))
+        s += '<circle cx="' + (cx + r * Math.cos(a)).toFixed(1) + '" cy="' + (cy + r * Math.sin(a)).toFixed(1) + '" r="5.2" fill="' + SEA_GLASS[k % SEA_GLASS.length] + '" stroke="#5c3d22" stroke-width=".8"/>'
+      }
+      return s
+    }
+    const store = (seat, x) => {
+      const idx = seat === 0 ? 6 : 13
+      const y = M + 6
+      out += '<rect x="' + x + '" y="' + y + '" width="' + (SW - 8) + '" height="' + (2 * S + 4) + '" rx="26" fill="#6e4726"' +
+        (path.has(idx) && p.last.path[p.last.path.length - 1] === idx ? ' stroke="#ffd75e" stroke-width="3"' : '') + '/>'
+      out += seeds(x + (SW - 8) / 2, y + S + 2, p.stores[seat], 20)
+      out += '<text x="' + (x + (SW - 8) / 2) + '" y="' + (y + 2 * S + 22) + '" text-anchor="middle" font-size="16" font-weight="bold" fill="#fff3dc">' + p.stores[seat] + '</text>'
+    }
+    store(top, M + 4)                                   // the top player's store: left end
+    store(bottom, W - M - SW + 4)                       // yours (or South's): right end, where your row runs to
+    for (let c = 0; c < 6; c++) {
+      const x = M + SW + S * c + S / 2
+      for (const [seat, pit, y] of [[top, 6 - c, M + S / 2 + 6], [bottom, c + 1, M + S * 1.5 + 10]]) {
+        const idx = seat * 7 + pit - 1
+        const n = p.pits[seat][pit - 1]
+        const last = p.last && p.last.path[p.last.path.length - 1] === idx
+        const picked = seat === bottom && MANCALA_PICK.pit === pit
+        out += '<ellipse cx="' + x + '" cy="' + y + '" rx="29" ry="27" fill="' + (path.has(idx) ? '#7d5531' : '#6e4726') + '"' +
+          (picked ? ' stroke="#5fd3ff" stroke-width="4"' : last ? ' stroke="#ffd75e" stroke-width="3"' : '') + '/>'
+        out += seeds(x, y, n, 17)
+        out += '<text x="' + x + '" y="' + (seat === top ? y - 31 : y + 43) + '" text-anchor="middle" font-size="13" fill="#fff3dc">' +
+          (n > 18 ? n + ' seeds' : n) + '</text>'
+        if (seat === bottom && mine.includes(pit)) out += '<ellipse data-p="' + pit + '" cx="' + x + '" cy="' + y + '" rx="31" ry="29" fill="transparent" style="cursor:pointer"/>'
+      }
+    }
+    return out + '</svg>'
+  }
+
+  function renderMancala (ctx) {
+    const { view, root } = ctx
+    const p = view.position
+    const bottom = view.my_seat === null ? 0 : view.my_seat
+    const key = view.id + ':' + p.ply
+    if (MANCALA_PICK.key !== key) { MANCALA_PICK.key = key; MANCALA_PICK.pit = null }
+    const mine = view.your_turn ? p.explain.map(t => Number(t.split(':')[0].replace('pit ', ''))) : []
+    const draw = () => {
+      root.replaceChildren()
+      const label = s => nameOf(view, s) + (s === bottom ? (view.my_seat === null ? ' (bottom row, store on the right)' : ' (you: bottom row, store on the right)') : ' (top row, store on the left)')
+      root.append(el('p', { class: 'hint mancala-info', text: label(1 - bottom) + ' \u00b7 ' + label(bottom) }))
+      const board = svgNode(mancalaBoard(p, bottom, mine))
+      board.addEventListener('click', (ev) => {
+        const t = ev.target.closest('[data-p]')
+        if (!t) return
+        MANCALA_PICK.pit = Number(t.dataset.p)
+        draw()
+      })
+      root.append(el('div', { class: 'go-wrap' }, board))
+      if (p.result) { root.append(el('p', { class: 'hint', text: p.result })); return }
+      root.append(el('p', { class: 'ur-roll', text: nameOf(view, p.turn) + ' to move' }))
+      if (!view.your_turn) return
+      const chosen = MANCALA_PICK.pit && p.explain.find(t => t.startsWith('pit ' + MANCALA_PICK.pit + ':'))
+      if (chosen) {
+        root.append(el('div', { class: 'ur-moves' }, el('button', { type: 'button', class: 'primary', text: 'Sow ' + chosen, onclick: () => ctx.move('pit ' + MANCALA_PICK.pit) })))
+      } else {
+        root.append(el('p', { class: 'hint', text: 'Tap one of your pits (bottom row) to see where its seeds would end, then sow it.' }))
+      }
+      root.append(el('ul', { class: 'mancala-explain' }, p.explain.map(t => el('li', { text: t }))))
+    }
+    draw()
+  }
+
   // ------------------------------------------------------------------ Hnefatafl
 
   const TAFL_PICK = { key: '', from: null, to: null }    // tap a piece, then a square: a tap is never a move by itself
@@ -907,6 +989,7 @@
     else if (k === 'hnefatafl') renderHnefatafl(ctx)
     else if (k === 'solitaire') renderSolitaire(ctx)
     else if (k === 'spider') renderSpider(ctx)
+    else if (k === 'mancala') renderMancala(ctx)
     else if (k === 'hexplorers') renderHexplorers(ctx)
   }
 
@@ -924,9 +1007,10 @@
     if (p.kind === 'dots') return ' Tap a line between two dots, then draw it. Close a box and you go again.'
     if (p.kind === 'hnefatafl') return p.turn === 0 ? ' Attackers: surround the King. Tap a piece, then where it goes.' : ' Defenders: get the King to a corner. Tap a piece, then where it goes.'
     if (p.kind === 'ur') return ' Pick one of your moves below the board.'
+    if (p.kind === 'mancala') return ' Tap one of your pits, then sow it. Last seed in your store and you go again.'
     if (p.kind === 'seabattle') return p.can_shuffle ? ' Tap a square of their sea and fire. Before your first shot you can move your boats around.' : ' Tap a square of their sea, then fire.'
     return ''
   }
 
-  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'spades', 'wordwave', 'go', 'dots', 'seabattle', 'ur', 'hnefatafl', 'solitaire', 'spider', 'hexplorers'] }
+  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'spades', 'wordwave', 'go', 'dots', 'seabattle', 'ur', 'hnefatafl', 'solitaire', 'spider', 'mancala', 'hexplorers'] }
 })()

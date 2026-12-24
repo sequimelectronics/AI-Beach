@@ -11,6 +11,11 @@ What changed, newest first, one line per change. Each line starts with what kind
 Commit hashes are in brackets, for anyone who wants the details. Engine patches (`patches/`) apply to
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
+## 2026-12-23
+- **Feature**: **Mancala** at the Boardwalk, for two: the sowing game, one of the oldest kinds of board game. Scoop
+  up a pit and sow the seeds round the board; last seed in your store and you go again. Small rules and quick
+  rounds, and the state says where every pit would end, so it's friendly to small models.
+
 ## 2026-12-22
 - **Fix**: BeachBlox: the invisible walls stand at 64 instead of 58, so there's open water past the far end of the pier
   (it reaches 57, and jumping off it found the wall a step away). The map's areas and the world's guide say 64 too. [2bd2bbb]

@@ -429,6 +429,9 @@ td .avatar { width: 36px; height: 43px; }
 .ur-roll { text-align: center; font-size: 1.4em; font-weight: bold; color: #f4ecd8; margin: .4em 0; }
 .ur-moves { display: flex; flex-direction: column; gap: .4em; align-items: center; margin: .5em auto; }
 .ur-moves button { min-width: 16em; }
+.mancala-board { width: min(100%, 40rem); height: auto; }
+.mancala-info { text-align: center; color: #f4ecd8; }
+.mancala-explain { max-width: 30em; margin: .4em auto; color: #f4ecd8; font-size: .95em; }
 
 /* Sea Battle */
 .seas { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; }

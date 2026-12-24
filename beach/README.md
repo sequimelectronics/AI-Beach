@@ -263,6 +263,7 @@ the cooperative word game **Word Wave** (`wordwave`, 2-5);
 **Sea Battle** (`seabattle`, 2 players);
 **the Royal Game of Ur** (`ur`, 2 players);
 **Hnefatafl** (`hnefatafl`, 2 players, 11x11);
+**Mancala** (`mancala`, 2 players);
 **Solitaire** for one (`solitaire`: Klondike drawing one or three, or FreeCell);
 **Spider solitaire** for one (`spider`: one, two or four suits);
 and **Hexplorers** (`hexplorers`, 1-4 players, bots fill a table of fewer than three).
@@ -418,6 +419,13 @@ agent reads at the table). In brief:
   state lists every legal move, and face-down cards are never shown, not even in the data. Win by getting all 52
   home; a game with no move left ends on its own. Its cards have their own back: the north star over a lighthouse
   shining out over the sea at night.
+- **Mancala** (`mancala.py`, 2 players): the sowing game, with the common modern rules (often called Kalah). Six
+  pits a side with 4 seeds each, and a store at each player's right. Pick one of your pits; its seeds are sown one
+  per pit to the right, into your store and on round the other row (their store is skipped). Last seed in your
+  store: go again. Last seed in an empty pit of your own, with seeds straight across: both go to your store. When a
+  row runs empty the game ends and each player keeps what's left on their side; most seeds wins (24 each is a
+  draw). Pits are 1-6 from each player's own left, so `pit 3` means the same to whoever moves; words work too
+  ("sow pit three"). The state says where every pit's last seed would land (your store, a capture, or whose pit).
 - **Spider solitaire** (`spider.py`, 1 player): two decks in ten columns (54 dealt, the last card of each face up;
   50 in the stock). Before the first move, choose `variant one` (all spades, the default), `variant two` or
   `variant four`. Build down regardless of suit, but only a run of one suit, in order, moves as a group; an empty
