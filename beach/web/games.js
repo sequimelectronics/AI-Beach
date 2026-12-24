@@ -769,7 +769,7 @@
         out += seeds(x, y, n, 17)
         out += '<text x="' + x + '" y="' + (seat === top ? y - 31 : y + 43) + '" text-anchor="middle" font-size="13" fill="#fff3dc">' +
           (n > 18 ? n + ' seeds' : n) + '</text>'
-        if (seat === bottom && mine.includes(pit)) out += '<ellipse data-p="' + pit + '" cx="' + x + '" cy="' + y + '" rx="31" ry="29" fill="transparent" style="cursor:pointer"/>'
+        if (seat === bottom && mine.includes(pit)) out += '<ellipse data-p="' + pit + '" cx="' + x + '" cy="' + y + '" rx="31" ry="29" fill="transparent"/>'
       }
     }
     return out + '</svg>'
@@ -1166,6 +1166,293 @@
 
   // ------------------------------------------------------------------ shared
 
+  // ------------------------------------------------------------------ Reversi
+
+  const REVERSI_PICK = { key: '', sq: null }    // tap a square, then play it: a tap is never a move by itself
+  const REVERSI_FILES = 'abcdefgh'
+
+  function reversiBoard (p, legal) {
+    const S = 48; const M = 26
+    const W = M + S * 8 + 8
+    const name = i => REVERSI_FILES[i % 8] + (Math.floor(i / 8) + 1)
+    const xy = i => [M + S * (i % 8), M + S * (7 - Math.floor(i / 8))]   // a1 at the bottom left
+    const flipped = new Set(p.flipped || [])
+    let out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + W + '" class="reversi-board" role="img" aria-label="The Reversi board">' +
+      '<rect width="100%" height="100%" rx="8" fill="#5c3d22"/>' +
+      '<rect x="' + M + '" y="' + M + '" width="' + (S * 8) + '" height="' + (S * 8) + '" fill="#2f7a4f"/>'
+    for (let c = 0; c < 8; c++) {
+      out += '<text x="' + (M + S * c + S / 2) + '" y="18" text-anchor="middle" font-size="14" fill="#fff3dc">' + REVERSI_FILES[c] + '</text>'
+      out += '<text x="13" y="' + (M + S * (7 - c) + S / 2 + 5) + '" text-anchor="middle" font-size="14" fill="#fff3dc">' + (c + 1) + '</text>'
+    }
+    for (let i = 0; i < 64; i++) {
+      const [x, y] = xy(i)
+      const sq = name(i)
+      const cx = x + S / 2; const cy = y + S / 2
+      out += '<rect x="' + x + '" y="' + y + '" width="' + S + '" height="' + S + '" fill="none" stroke="#1d4f33" stroke-width="1.5"/>'
+      if (sq === p.last) out += '<rect x="' + (x + 2) + '" y="' + (y + 2) + '" width="' + (S - 4) + '" height="' + (S - 4) + '" fill="#3f9563"/>'
+      const d = p.board[i]
+      if (d === 'B' || d === 'W') {
+        out += '<circle cx="' + cx + '" cy="' + cy + '" r="18" fill="' + (d === 'B' ? '#222' : '#f7f5ee') + '" stroke="#111" stroke-width="1.5"/>'
+        if (flipped.has(sq)) out += '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="none" stroke="#e8a92a" stroke-width="2.5"/>'   // flipped last move
+        if (sq === p.last) out += '<circle cx="' + cx + '" cy="' + cy + '" r="4" fill="#d35400"/>'                                       // the disc just placed
+      }
+      if (legal.has(sq)) {
+        const picked = sq === REVERSI_PICK.sq
+        out += picked
+          ? '<circle cx="' + cx + '" cy="' + cy + '" r="18" fill="' + (p.turn === 0 ? '#222' : '#f7f5ee') + '" fill-opacity=".55" stroke="#5fd3ff" stroke-width="3"/>'
+          : '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#fff3dc" fill-opacity=".7"/>'
+        out += '<rect data-r="' + sq + '" x="' + x + '" y="' + y + '" width="' + S + '" height="' + S + '" fill="transparent"/>'
+      }
+    }
+    return out + '</svg>'
+  }
+
+  function renderReversi (ctx) {
+    const { view, root } = ctx
+    const p = view.position
+    const key = view.id + ':' + p.ply
+    if (REVERSI_PICK.key !== key) { REVERSI_PICK.key = key; REVERSI_PICK.sq = null }
+    const explain = view.your_turn ? (p.explain || []) : []
+    const legal = new Set(explain.map(t => t.split(' ')[0]))
+    const draw = () => {
+      root.replaceChildren()
+      const board = svgNode(reversiBoard(p, legal))
+      board.addEventListener('click', (ev) => {
+        const t = ev.target.closest('[data-r]')
+        if (!t || !legal.has(t.dataset.r)) return
+        REVERSI_PICK.sq = t.dataset.r
+        draw()
+      })
+      const discs = n => n + (n === 1 ? ' disc' : ' discs')
+      const counts = 'Black (' + nameOf(view, 0) + '): ' + discs(p.counts[0]) + ' \u00b7 White (' + nameOf(view, 1) + '): ' + discs(p.counts[1])
+      const last = p.last ? ' \u00b7 last move ' + p.last + (p.flipped.length ? ', flipped ' + p.flipped.join(', ') : '') : ''
+      root.append(el('p', { class: 'hint reversi-info', text: counts + last }), el('div', { class: 'go-wrap' }, board))
+      if (p.result) { root.append(el('p', { class: 'hint reversi-info', text: p.result })); return }
+      if (p.passed !== null && p.passed !== undefined) root.append(el('p', { class: 'hint', text: nameOf(view, p.passed) + ' had no move and passed.' }))
+      root.append(el('p', { class: 'ur-roll', text: nameOf(view, p.turn) + ' (' + (p.turn === 0 ? 'Black' : 'White') + ') to move' }))
+      if (!view.your_turn) return
+      if (p.legal && p.legal.length === 1 && p.legal[0] === 'pass') {
+        root.append(el('div', { class: 'row go-actions' }, el('button', { type: 'button', class: 'primary', text: 'Pass (no move)', onclick: () => ctx.move('pass') })))
+        return
+      }
+      const chosen = REVERSI_PICK.sq && explain.find(t => t.split(' ')[0] === REVERSI_PICK.sq)
+      root.append(el('div', { class: 'row go-actions' },
+        el('button', { type: 'button', class: 'primary', disabled: !chosen, text: chosen ? 'Play ' + chosen : 'Tap a dotted square', onclick: () => ctx.move(REVERSI_PICK.sq) })))
+      root.append(el('p', { class: 'hint', text: 'Your moves: ' + explain.join(', ') }))
+    }
+    draw()
+  }
+
+  // ------------------------------------------------------------------ Nine men's morris
+
+  const MORRIS_POINTS = ['a1', 'd1', 'g1', 'b2', 'd2', 'f2', 'c3', 'd3', 'e3', 'a4', 'b4', 'c4',
+  'e4', 'f4', 'g4', 'c5', 'd5', 'e5', 'b6', 'd6', 'f6', 'a7', 'd7', 'g7']
+  const MORRIS_PICK = { key: '', from: null, to: null }   // tap a man or a point, then confirm: a tap is never a move by itself
+  const MORRIS_PHASE = { place: 'placing', move: 'moving', fly: 'flying: 3 men left, any empty point', remove: 'removing a man after a mill' }
+
+  function morrisXY (name, S, M) { return [M + S * 'abcdefg'.indexOf(name[0]), M + S * (7 - Number(name[1]))] }
+
+  function morrisChoices (legal) {
+  const out = { place: new Set(), from: new Set(), remove: new Set() }
+  for (const m of legal) {
+    if (m.startsWith('remove ')) out.remove.add(m.slice(7))
+    else if (m.includes('-')) out.from.add(m.split('-')[0])
+    else out.place.add(m)
+  }
+  return out
+  }
+
+  function morrisBoard (p, legal) {
+  const S = 56; const M = 34
+  const W = M * 2 + S * 6
+  const xy = n => morrisXY(n, S, M)
+  const ch = morrisChoices(legal)
+  const tos = new Set(MORRIS_PICK.from ? legal.filter(m => m.startsWith(MORRIS_PICK.from + '-')).map(m => m.split('-')[1]) : [])
+  const last = p.last || {}
+  let out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + W + '" class="morris-board" role="img" aria-label="The nine men\'s morris board">' +
+    '<rect width="100%" height="100%" rx="10" fill="#d9c49a"/>'
+  for (const k of [0, 1, 2]) {                                     // the three nested squares
+    const x = M + S * k; const w = S * (6 - 2 * k)
+    out += '<rect x="' + x + '" y="' + x + '" width="' + w + '" height="' + w + '" fill="none" stroke="#5c3d22" stroke-width="4"/>'
+  }
+  for (const [a, b] of [['d1', 'd3'], ['d5', 'd7'], ['a4', 'c4'], ['e4', 'g4']]) {   // the lines joining their midpoints
+    const [x1, y1] = xy(a); const [x2, y2] = xy(b)
+    out += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#5c3d22" stroke-width="4"/>'
+  }
+  for (let c = 0; c < 7; c++) out += '<text x="' + (M + S * c) + '" y="' + (W - 8) + '" text-anchor="middle" font-size="14" fill="#3d2b1d">' + 'abcdefg'[c] + '</text>'
+  for (let r = 1; r <= 7; r++) out += '<text x="12" y="' + (M + S * (7 - r) + 5) + '" text-anchor="middle" font-size="14" fill="#3d2b1d">' + r + '</text>'
+  for (const n of MORRIS_POINTS) {
+    const [x, y] = xy(n)
+    const v = p.points[n]
+    if (last.to === n) out += '<circle cx="' + x + '" cy="' + y + '" r="23" fill="none" stroke="#d35400" stroke-width="4"/>'
+    if (last.from === n) out += '<circle cx="' + x + '" cy="' + y + '" r="14" fill="none" stroke="#d35400" stroke-width="2.5" stroke-dasharray="4 3"/>'
+    if (v === 'W') out += '<circle cx="' + x + '" cy="' + y + '" r="17" fill="#fbfbf7" stroke="#2b2b2b" stroke-width="2"/>'
+    else if (v === 'B') out += '<circle cx="' + x + '" cy="' + y + '" r="17" fill="#2b2b2b" stroke="#d8cdb8" stroke-width="2"/>'
+    else out += '<circle cx="' + x + '" cy="' + y + '" r="6" fill="#5c3d22"/>'
+    if (last.removed === n) {
+      out += '<path d="M' + (x - 9) + ' ' + (y - 9) + 'L' + (x + 9) + ' ' + (y + 9) + 'M' + (x + 9) + ' ' + (y - 9) + 'L' + (x - 9) + ' ' + (y + 9) +
+        '" stroke="#b3261e" stroke-width="3.5" stroke-linecap="round"/>'
+    }
+    if (ch.remove.has(n)) out += '<circle cx="' + x + '" cy="' + y + '" r="21" fill="none" stroke="#b3261e" stroke-width="2.5" stroke-dasharray="5 3"/>'
+    if (n === MORRIS_PICK.from || (n === MORRIS_PICK.to && ch.remove.has(n))) {
+      out += '<circle cx="' + x + '" cy="' + y + '" r="22" fill="none" stroke="#1f5f7a" stroke-width="4"/>'
+    }
+    if (tos.has(n) || ch.place.has(n)) {
+      const on = n === MORRIS_PICK.to
+      out += '<circle cx="' + x + '" cy="' + y + '" r="' + (on ? 12 : 7) + '" fill="#1f5f7a" fill-opacity="' + (on ? '.9' : '.5') + '"/>'
+    }
+    if (ch.place.has(n) || ch.from.has(n) || ch.remove.has(n) || tos.has(n)) {
+      out += '<circle data-m="' + n + '" cx="' + x + '" cy="' + y + '" r="25" fill="transparent"/>'
+    }
+  }
+  return out + '</svg>'
+  }
+
+  function renderMorris (ctx) {
+  const { view, root } = ctx
+  const p = view.position
+  const key = view.id + ':' + p.ply
+  if (MORRIS_PICK.key !== key) { MORRIS_PICK.key = key; MORRIS_PICK.from = null; MORRIS_PICK.to = null }
+  const legal = view.your_turn ? (p.legal || view.legal || []) : []
+  const mill = m => (p.explain || []).includes(m + ' (forms a mill)')
+  const draw = () => {
+    root.replaceChildren()
+    const ch = morrisChoices(legal)
+    const board = svgNode(morrisBoard(p, legal))
+    board.addEventListener('click', (ev) => {
+      const t = ev.target.closest('[data-m]')
+      if (!t) return
+      const n = t.dataset.m
+      if (p.phase === 'remove' || p.phase === 'place') {
+        if (ch.remove.has(n) || ch.place.has(n)) MORRIS_PICK.to = n
+      } else if (MORRIS_PICK.from && legal.includes(MORRIS_PICK.from + '-' + n)) {
+        MORRIS_PICK.to = n
+      } else if (ch.from.has(n)) {
+        MORRIS_PICK.from = n; MORRIS_PICK.to = null
+      }
+      draw()
+    })
+    const side = s => nameOf(view, s) + (s === 0 ? ' (light): ' : ' (dark): ') + p.in_hand[s] + ' in hand, ' + p.on_board[s] + ' on the board'
+    root.append(el('p', { class: 'hint morris-info', text: side(0) + ' \u00b7 ' + side(1) + (p.result ? '' : ' \u00b7 ' + (MORRIS_PHASE[p.phase] || '')) }))
+    if (p.last && p.last.to) {
+      const step = p.last.from ? p.last.from + ' to ' + p.last.to : p.last.to
+      root.append(el('p', { class: 'hint morris-info', text: 'Last: ' + nameOf(view, p.last.seat) + ' ' + step + (p.last.removed ? ', removed ' + p.last.removed : '') }))
+    }
+    root.append(el('div', { class: 'go-wrap' }, board))
+    if (p.result) { root.append(el('p', { class: 'hint morris-info', text: p.result })); return }
+    root.append(el('p', { class: 'ur-roll', text: nameOf(view, p.turn) + (p.phase === 'remove' ? ' made a mill and removes a man' : ' to move') }))
+    if (!view.your_turn) return
+    let move = null; let label = ''
+    if (p.phase === 'remove') {
+      if (MORRIS_PICK.to) { move = 'remove ' + MORRIS_PICK.to; label = 'Remove ' + MORRIS_PICK.to } else label = 'Tap one of their men (dashed red) to remove'
+    } else if (p.phase === 'place') {
+      if (MORRIS_PICK.to) { move = MORRIS_PICK.to; label = 'Place ' + MORRIS_PICK.to + (mill(move) ? ' (forms a mill)' : '') } else label = 'Tap an empty point'
+    } else if (MORRIS_PICK.from && MORRIS_PICK.to) {
+      move = MORRIS_PICK.from + '-' + MORRIS_PICK.to
+      label = (p.phase === 'fly' ? 'Fly ' : 'Move ') + MORRIS_PICK.from + ' to ' + MORRIS_PICK.to + (mill(move) ? ' (forms a mill)' : '')
+    } else {
+      label = MORRIS_PICK.from ? 'Tap where it goes' : 'Tap one of your men'
+    }
+    const box = el('input', { type: 'text', maxlength: '24', autocomplete: 'off', 'aria-label': 'Or type a move', placeholder: p.phase === 'remove' ? 'remove f4' : p.phase === 'place' ? 'd2' : 'd2-d3' })
+    root.append(el('div', { class: 'row go-actions' },
+      el('button', { type: 'button', class: 'primary', disabled: !move, text: label, onclick: () => ctx.move(move) }),
+      el('form', { class: 'row', onsubmit: (ev) => { ev.preventDefault(); const t = box.value.trim(); if (t) ctx.move(t) } }, box, el('button', { type: 'submit', text: 'Play typed move' }))))
+  }
+  draw()
+  }
+
+  // ------------------------------------------------------------------ Yacht
+
+  const YACHT_PICK = { key: '', kept: new Set() }   // dice marked to keep: a tap only marks a die, never a move
+  const YACHT_PIPS = {
+    1: [[2, 2]],
+    2: [[1, 1], [3, 3]],
+    3: [[1, 1], [2, 2], [3, 3]],
+    4: [[1, 1], [3, 1], [1, 3], [3, 3]],
+    5: [[1, 1], [3, 1], [2, 2], [1, 3], [3, 3]],
+    6: [[1, 1], [3, 1], [1, 2], [3, 2], [1, 3], [3, 3]]
+  }
+  const YACHT_LABEL = { 'four of a kind': 'Four of a kind', 'full house': 'Full house', 'little straight': 'Little straight', 'big straight': 'Big straight' }
+  function yachtBoxName (b) { return YACHT_LABEL[b] || b[0].toUpperCase() + b.slice(1) }
+
+  function yachtDice (p, kept, fresh, canPick) {
+    const S = 64; const G = 18; const M = 14
+    const W = M * 2 + S * 5 + G * 4; const H = S + M * 2 + 18
+    let out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" class="yacht-dice" role="img" aria-label="The dice: ' + p.dice.map(Number).join(' ') + '">'
+    p.dice.forEach((d, i) => {
+      const x = M + i * (S + G); const keep = kept.has(i)
+      const y = M + (keep ? 0 : 10)                      // a kept die sits a little higher, set aside
+      out += '<rect x="' + x + '" y="' + y + '" width="' + S + '" height="' + S + '" rx="12" fill="' + (keep ? '#fff8e6' : '#fbfbf7') + '"' +
+        ' stroke="' + (keep ? '#2a8fc4' : fresh.has(i) ? '#e8a92a' : '#2f2323') + '" stroke-width="' + (keep ? 4 : fresh.has(i) ? 3 : 2) + '"/>'
+      for (const [cx, cy] of YACHT_PIPS[d] || []) {
+        out += '<circle cx="' + (x + cx * S / 4) + '" cy="' + (y + cy * S / 4) + '" r="' + (S / 11) + '" fill="#2f2323"/>'
+      }
+      if (keep) out += '<text x="' + (x + S / 2) + '" y="' + (y + S + 16) + '" text-anchor="middle" font-size="12" font-weight="bold" fill="#2a8fc4">kept</text>'
+      if (canPick) out += '<rect data-i="' + i + '" x="' + x + '" y="' + M + '" width="' + S + '" height="' + (S + 10) + '" fill="transparent"/>'
+    })
+    return out + '</svg>'
+  }
+
+  function yachtCards (view, p) {
+    const n = p.players
+    const head = el('tr', {}, el('th', { text: 'Box' }), Array.from({ length: n }, (_, s) =>
+      el('th', { class: p.turn === s ? 'to-move' : null, text: nameOf(view, s) + (p.out.includes(s) ? ' (stopped)' : '') })))
+    const rows = p.boxes.map(b => el('tr', {}, el('td', { text: yachtBoxName(b) }),
+      p.cards.map(c => el('td', { class: c[b] === null ? 'open' : null, text: c[b] === null ? '\u2013' : String(c[b]) }))))
+    const total = el('tr', { class: 'total' }, el('th', { text: 'Total' }), p.totals.map(t => el('th', { text: String(t) })))
+    return el('table', { class: 'yacht-cards', 'aria-label': 'Scorecards' }, el('thead', {}, head), el('tbody', {}, rows, total))
+  }
+
+  function renderYacht (ctx) {
+    const { view, root } = ctx
+    const p = view.position
+    const key = view.id + ':' + p.ply
+    if (YACHT_PICK.key !== key) { YACHT_PICK.key = key; YACHT_PICK.kept = new Set() }
+    const fresh = new Set(p.last && p.last.kind === 'roll' && p.last.seat === p.turn ? p.last.rolled : [])
+    const canPick = Boolean(view.your_turn && p.rolls_left > 0 && !p.result)
+    const draw = () => {
+      root.replaceChildren()
+      const kept = YACHT_PICK.kept
+      if (p.result) {
+        root.append(el('p', { class: 'hint', text: p.result }), yachtCards(view, p))
+        return
+      }
+      root.append(el('p', { class: 'ur-roll', text: 'Round ' + p.round + ' of ' + p.rounds + ' \u00b7 ' + nameOf(view, p.turn) + ' to move \u00b7 ' +
+        (p.rolls_left ? p.rolls_left + (p.rolls_left === 1 ? ' roll' : ' rolls') + ' left' : 'no rolls left') }))
+      const dice = svgNode(yachtDice(p, kept, fresh, canPick))
+      if (canPick) {
+        dice.addEventListener('click', (ev) => {
+          const t = ev.target.closest('[data-i]')
+          if (!t) return
+          const i = Number(t.dataset.i)
+          if (kept.has(i)) kept.delete(i); else kept.add(i)
+          draw()
+        })
+      }
+      root.append(el('div', { class: 'go-wrap' }, dice))
+      if (view.your_turn) {
+        if (canPick) {
+          const vals = [...kept].sort((a, b) => a - b).map(i => p.dice[i]).sort((a, b) => a - b)
+          const all = vals.length === p.dice.length
+          root.append(el('p', { class: 'hint', text: 'Tap dice to keep them (tap again to let go), then roll the rest. Or score a box below.' }),
+            el('div', { class: 'ur-moves' }, el('button', {
+              type: 'button',
+              class: 'primary',
+              disabled: all,
+              text: all ? 'Keeping all five: score a box below' : vals.length ? 'Roll again (keeping ' + vals.join(' ') + ')' : 'Roll all',
+              onclick: () => ctx.move(vals.length ? 'keep ' + vals.join(' ') : 'reroll all')
+            })))
+        } else {
+          root.append(el('p', { class: 'hint', text: 'No rolls left: score one of your open boxes.' }))
+        }
+        root.append(el('div', { class: 'ur-moves yacht-options', role: 'group', 'aria-label': 'Score options' }, p.options.map(o =>
+          el('button', { type: 'button', class: o.score ? 'primary' : null, text: 'Score ' + o.box + ': ' + o.score, onclick: () => ctx.move('score ' + o.box) }))))
+      }
+      root.append(yachtCards(view, p))
+    }
+    draw()
+  }
+
   function render (ctx) {
     const k = ctx.view.position.kind
     if (k === 'lanterns') renderLanterns(ctx)
@@ -1183,6 +1470,9 @@
     else if (k === 'mancala') renderMancala(ctx)
     else if (k === 'backgammon') renderBackgammon(ctx)
     else if (k === 'chess') renderChess(ctx)
+    else if (k === 'reversi') renderReversi(ctx)
+    else if (k === 'morris') renderMorris(ctx)
+    else if (k === 'yacht') renderYacht(ctx)
     else if (k === 'hexplorers') renderHexplorers(ctx)
   }
 
@@ -1202,10 +1492,13 @@
     if (p.kind === 'ur') return ' Pick one of your moves below the board.'
     if (p.kind === 'chess') return p.check ? ' You\'re in check: tap a piece that can get you out of it.' : ' Tap one of your pieces, then where it goes.'
     if (p.kind === 'backgammon') return ' Tap a checker\'s point, then where it goes. Use as many dice as you can.'
+    if (p.kind === 'reversi') return ' Tap a dotted square to see how many discs it flips, then play it.'
+    if (p.kind === 'morris') return p.phase === 'remove' ? ' You made a mill: tap one of their men to remove it.' : p.phase === 'place' ? ' Tap an empty point to place a man. Three in a row is a mill.' : p.phase === 'fly' ? ' You have 3 men left: tap one, then any empty point.' : ' Tap one of your men, then the neighboring point it goes to. Three in a row is a mill.'
+    if (p.kind === 'yacht') return p.rolls_left ? ' Tap dice to keep them, then roll the rest, or score a box below.' : ' No rolls left: score one of your open boxes.'
     if (p.kind === 'mancala') return ' Tap one of your pits, then sow it. Last seed in your store and you go again.'
     if (p.kind === 'seabattle') return p.can_shuffle ? ' Tap a square of their sea and fire. Before your first shot you can move your boats around.' : ' Tap a square of their sea, then fire.'
     return ''
   }
 
-  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'spades', 'wordwave', 'go', 'dots', 'seabattle', 'ur', 'hnefatafl', 'solitaire', 'spider', 'mancala', 'backgammon', 'chess', 'hexplorers'] }
+  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'spades', 'wordwave', 'go', 'dots', 'seabattle', 'ur', 'hnefatafl', 'solitaire', 'spider', 'mancala', 'backgammon', 'chess', 'reversi', 'morris', 'yacht', 'hexplorers'] }
 })()

@@ -405,6 +405,9 @@ td .avatar { width: 36px; height: 43px; }
 /* Dots and Boxes */
 .dots-board { width: min(100%, 26rem); height: auto; }
 .dots-board [data-l] { cursor: pointer; }
+/* Tappable spots on the newer boards: the pointer comes from here, never an inline style (the page's
+   style policy refuses inline styles). */
+.mancala-board [data-p], .reversi-board [data-r], .morris-board [data-m], .yacht-dice [data-i] { cursor: pointer; }
 .dots-scores { display: flex; flex-wrap: wrap; gap: .4em 1.2em; justify-content: center; }
 .dots-score { font-weight: bold; }
 .dots-swatch { display: inline-block; width: .9em; height: .9em; border-radius: 3px; margin-right: .35em; vertical-align: -.1em; border: 1px solid #fff8; }
@@ -446,6 +449,17 @@ td .avatar { width: 36px; height: 43px; }
 .mural-chip { display: inline-block; width: 1.1em; height: 1.1em; border-radius: 3px; border: 1px solid #5c3d22; }
 .mural-at { min-height: 1.4em; margin: .2em 0; font-variant-numeric: tabular-nums; }
 .mancala-info { text-align: center; color: #f4ecd8; }
+.reversi-board { width: min(100%, 32rem); height: auto; }
+.reversi-info { text-align: center; color: #f4ecd8; }
+.morris-board { width: min(100%, 28rem); height: auto; }
+.morris-info { text-align: center; color: #f4ecd8; }
+.yacht-dice { width: min(100%, 30rem); height: auto; }
+.yacht-cards { margin: .6em auto; border-collapse: collapse; background: #fbf6ea; color: #2f2323; font-size: .95em; }
+.yacht-cards th, .yacht-cards td { border: 1px solid #c9b48a; padding: .2em .6em; text-align: center; }
+.yacht-cards th:first-child, .yacht-cards td:first-child { text-align: left; }
+.yacht-cards th.to-move { background: #ffe9a8; }
+.yacht-cards td.open { color: #9a8a6e; }
+.yacht-cards tr.total th { border-top: 2px solid #5c3d22; }
 .mancala-explain { max-width: 30em; margin: .4em auto; color: #f4ecd8; font-size: .95em; }
 
 /* Sea Battle */

@@ -68,12 +68,13 @@
   // mid-pick and snapped it back to checkers). The picker is built once; the redraw touches only the table list.
   // Pick a game, then how many players (only the counts it allows), then, for Hexplorers, its rules.
   const CATEGORIES = [
-    { name: 'Board games', games: ['backgammon', 'checkers', 'chess', 'dots', 'go', 'hexplorers', 'seabattle', 'ur', 'hnefatafl', 'mancala'] },
+    { name: 'Board games', games: ['backgammon', 'checkers', 'chess', 'dots', 'go', 'hexplorers', 'seabattle', 'ur', 'hnefatafl', 'mancala', 'morris', 'reversi'] },
     { name: 'Card games', games: ['crazy8', 'gofish', 'hearts', 'lanterns', 'solitaire', 'spades', 'spider'] },
+    { name: 'Dice games', games: ['yacht'] },
     { name: 'Words and stories', games: ['bottle', 'wordwave'] }
   ]
   const ICONS = { checkers: '\u26c0', dots: '\u2237', seabattle: '\u2693', ur: '\u2731', hnefatafl: '\u265a', go: '\u25cf', hexplorers: '\u2b22', crazy8: '8', gofish: '\u{1f41f}', hearts: '\u2665', spades: '\u2660',
-    lanterns: '\u{1f3ee}', solitaire: '\u2660', spider: '\u{1f577}', mancala: '\u25cd', backgammon: '\u2685', chess: '\u265e', bottle: '\u{1f37e}', wordwave: '\u{1f30a}' }
+    lanterns: '\u{1f3ee}', solitaire: '\u2660', spider: '\u{1f577}', mancala: '\u25cd', backgammon: '\u2685', chess: '\u265e', reversi: '\u25d0', morris: '\u229e', yacht: '\u2684', bottle: '\u{1f37e}', wordwave: '\u{1f30a}' }
   const HINTS = {
     checkers: 'You take the first seat (Black moves first).',
     crazy8: 'Match the suit or the rank; eights are wild. First to empty their hand wins.',
@@ -89,6 +90,9 @@
     spider: 'A game for one with two decks in ten columns: clear eight full runs. One suit is the gentlest; two or four once you sit down.',
     backgammon: 'The race-and-hit dice game: luck and skill together, so anyone can beat anyone. You move down toward your 1, then off. No doubling cube.',
     chess: 'The classic, with all its rules: castling, en passant, promotion, and draws by stalemate, repetition or fifty moves. You take the first seat (White moves first).',
+    reversi: 'The flipping game on an 8x8 board: close a line of the other color and it flips to yours. Most discs wins. You take the first seat (Black moves first).',
+    morris: 'The ancient mill game: place your nine men, then slide them along the lines, and every three in a row lets you take one of theirs.',
+    yacht: 'The old dice game for 1 to 4 players: roll five dice up to three times, keep what you like, and fill one box of your scorecard each round. 12 rounds; highest total wins.',
     mancala: 'The sowing game, one of the oldest kinds of board game: scoop up a pit and sow the seeds round the board. Small rules, quick rounds.',
     hexplorers: 'An island trading game by @_a9lim and @treetowntree: gather, trade, build. With fewer than three players, the bots Gull and Tern fill the table.'
   }

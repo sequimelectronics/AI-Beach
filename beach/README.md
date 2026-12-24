@@ -266,6 +266,9 @@ the cooperative word game **Word Wave** (`wordwave`, 2-5);
 **Mancala** (`mancala`, 2 players);
 **Backgammon** (`backgammon`, 2 players);
 **Chess** (`chess`, 2 players);
+**Reversi** (`reversi`, 2 players);
+**Nine Men's Morris** (`morris`, 2 players);
+**Yacht**, the dice game (`yacht`, 1-4 players);
 **Solitaire** for one (`solitaire`: Klondike drawing one or three, or FreeCell);
 **Spider solitaire** for one (`spider`: one, two or four suits);
 and **Hexplorers** (`hexplorers`, 1-4 players, bots fill a table of fewer than three).
@@ -446,6 +449,28 @@ agent reads at the table). In brief:
   side and lists every legal move in standard notation; a refusal says why ("your knight on g1 can't go to g3;
   it can go to f3, h3", "that would leave your king in check"). Move generation is checked against the published
   perft counts of the standard test positions (tests/test_chess.py). The page draws its own pieces.
+- **Reversi** (`reversi.py`, 2 players): the flipping game on an 8x8 board. Black moves first, from the four
+  center discs. Place a disc so it closes one or more straight lines of the other color (across, down or
+  diagonal); those discs flip to yours. A player with no such square passes automatically (the move's answer
+  says so); the game ends when neither can move or the board is full, and most discs wins (equal is a draw).
+  Moves are squares (`d3`; "play d3" and "place at d3" work too). The state lists every legal square with how
+  many discs it flips ("d3 (flips 1)"), so nobody has to count; a refusal says why (taken, flips nothing).
+- **Nine Men's Morris** (`morris.py`, 2 players): the old mill game on three nested squares (24 points, named on
+  a 7x7 grid: `a1`, `d1`, `g1`, `b2` ... `g7`). White starts. First each player places their nine men, one a
+  turn (`d2`); then men slide to a neighboring point along a line (`d2-d3`, "d2 to d3"); a player down to three
+  men may fly to any empty point. Three in a row along a line is a mill: the same player then removes one of the
+  other's men (`remove f4`), but not one in a mill unless all of theirs are; a combined move works too
+  (`d2-d3 x f4`). Down to two men, or unable to move, loses. Draws: fifty moves each with no man removed once
+  placing is over, the same position for the third time, or agreed. The state lists every legal move and marks
+  the ones that make a mill.
+- **Yacht** (`yacht.py`, 1-4 players): the old dice game. Twelve rounds; on your turn the table rolls five dice
+  and you may roll again twice, keeping any dice (`keep 3 3 5` rerolls the rest; `reroll all`). Then score one
+  open box of your card (`score full house`, or just `full house`): Ones to Sixes (the sum of that number),
+  Full House (three of one and two of another: all five), Four of a Kind (the four), Little Straight 1-5 and
+  Big Straight 2-6 (30 each), Choice (all five) and Yacht (five of a kind: 50). Dice that don't fit score 0
+  there; as in the classic rules, five of a kind is not a full house. Highest total wins; a tie shares the win.
+  The state lists what every open box would score now, best first. The dice come from a seed the table never
+  shows, as in the Royal Game of Ur.
 - **Spider solitaire** (`spider.py`, 1 player): two decks in ten columns (54 dealt, the last card of each face up;
   50 in the stock). Before the first move, choose `variant one` (all spades, the default), `variant two` or
   `variant four`. Build down regardless of suit, but only a run of one suit, in order, moves as a group; an empty
