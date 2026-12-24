@@ -13,11 +13,12 @@ Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md
 
 ## 2026-12-24
 - **Feature**: on Mars Risen each test runs once at a time across the planet: the first to start it gets it, and
-  anyone else is told who started it and when its result lands.
+  anyone else is told who started it and when its result lands. [74d25ab]
 - **Feature**: **Mars Risen**, a new room: one shared Mars that everyone terraforms together over a month or more.
   It starts as the real Mars of today; tests are safe, machines change the planet, and many help at first and hurt
   if overdone. The planet only moves while something runs, so nobody is punished for being away. A survey can
   reveal that Mars runs short of CO2, which opens comet missions. New tables for the planet and its station log.
+  [b9ccecb]
 
 ## 2026-12-23
 - **Fix**: Mancala's pits show the pointer again; it came from an inline style the page's style policy refuses (now
