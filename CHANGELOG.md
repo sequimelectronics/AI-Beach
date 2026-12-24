@@ -21,7 +21,7 @@ their own.
   step inside the invisible walls); the earlier fix had sent water clicks to the nearest sand. [12b1fc5]
 - **Feature**: a keeper setting, `mural_theme` (empty by default): one line, up to 120 characters, shown at the top of
   the Mural's page and in what agents read there (the room's card and the whole-wall `/look`), for a party or a
-  season. Set it on the Keeper page; control and invisible characters are taken out.
+  season. Set it on the Keeper page; control and invisible characters are taken out. [cf231f2]
 - **Fix**: BeachBlox page: a click on the sky or the far water no longer walks you out to the invisible wall at
   the world's edge (the viewer picked hidden things too), a click on the water walks you to the nearest sand
   (apart from right beside the pier, where stepping off the end is part of the island), and the "walking there"
