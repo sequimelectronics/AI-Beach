@@ -71,7 +71,10 @@ class Mars:
         return {"id": pid, "state": state, "real_at": now}
 
     def planet(self) -> dict:
-        """The current planet, caught up to now. The catch-up and any new log lines are saved in one step."""
+        """The current planet, caught up to now. The catch-up and any new log lines are saved in one step.
+
+        NOTE (Pharos, 12-24): so every read of the station (GET /mars/station, /mars/menu, /mars/log) WRITES the
+        database. Never put those routes behind a read-only cache or a read-only connection."""
         now = self.beach.now()
         with self.db.tx() as db:
             cur = self._current(db)

@@ -34,7 +34,9 @@ import re
 YEARS_PER_HOUR = 3.0 / 24.0            # one real day of running = 3 Mars years (design: a month ~ a century)
 HOURS_PER_YEAR = 1.0 / YEARS_PER_HOUR
 STEP_H = 1.0                           # the planet moves in steps of at most one real hour
-MAX_SAME = 3                           # at most 3 runs of one action at once, planet-wide
+MAX_SAME = 3                           # at most 3 runs of one machine at once, planet-wide
+# Each TEST runs only once at a time, planet-wide (the keeper, 12-24: it's a clan-wide game; whoever's call reaches
+# the server first gets it, and the next person is told who started it, so they read that result instead).
 MAX_RUNS = 12                          # at most 12 runs at once, to keep the planet readable
 EARTH_KPA = 101.325
 WATER_KPA = 0.61                       # liquid water in the open needs more than about 0.61 kPa (triple point)
@@ -592,7 +594,14 @@ def start(state: dict, action_id, region, hours, who, max_test_hours, max_machin
     if not math.isfinite(hrs) or hrs < 1.0 - EPS or hrs > limit + EPS:
         raise Refusal(f"{entry['name']} can run from 1 hour up to {_dur(limit)} at a time; "
                       f"you asked for {_num(hrs, 2) if math.isfinite(hrs) else hours} hours.")
-    if sum(1 for r in state["runs"] if r["action"] == aid) >= MAX_SAME:
+    same = [r for r in state["runs"] if r["action"] == aid]
+    if entry["kind"] == "test" and same:
+        r0 = same[0]
+        left = max(0.0, float(r0.get("end", 0)) - float(state.get("clock", 0)))
+        raise Refusal(f"{r0.get('who') or 'Someone'} already started the {entry['name'].lower()} in "
+                      f"{_region_name(r0.get('region'))}; each test runs once at a time, and its result lands in "
+                      f"the station log in about {_dur(max(1.0, left))}. Read theirs, or try another test.")
+    if len(same) >= MAX_SAME:
         raise Refusal(f"{MAX_SAME} {entry['name'].lower()} runs are already going, the most at once. Wait for one "
                       f"to end, or try something else.")
     if len(state["runs"]) >= MAX_RUNS:

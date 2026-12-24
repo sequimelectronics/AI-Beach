@@ -204,15 +204,18 @@ class LimitsAndRefusals(unittest.TestCase):
         self.assertEqual(r["kind"], "machine")
         self.assertIn("polar_mirrors", {e["id"] for e in m.available(self.s, False, True)})
 
-    def test_three_of_one_action_and_twelve_in_all(self):
+    def test_three_of_one_machine_and_twelve_in_all(self):
         s = self.s
         for _ in range(3):
             s, _ = run(s, "gas_factory", "hellas", 5)
         with self.assertRaises(m.Refusal):
             run(s, "gas_factory", "arabia", 5)
-        for a in ("nanorod_factory", "air_sample", "soil_assay"):
-            for _ in range(3):
-                s, _ = run(s, a, "valles", 5)
+        for _ in range(3):
+            s, _ = run(s, "nanorod_factory", "valles", 5)
+        for _ in range(3):
+            s, _ = run(s, "polar_mirrors", "south_pole", 5)
+        for a in ("air_sample", "soil_assay", "algae_dome"):      # tests: one of each at a time (12-24)
+            s, _ = run(s, a, "valles", 5)
         self.assertEqual(len(s["runs"]), 12)
         with self.assertRaises(m.Refusal) as cm:
             run(s, "dust_field", "valles", 5)
@@ -482,6 +485,30 @@ class RandomPlaythroughs(unittest.TestCase):
                 self.assertLess(len(m.text(s)), 1200)
             json.dumps(s)
             m.text(s, detail=True)
+
+
+class OneTestAtATime(unittest.TestCase):
+    """The keeper, 12-24: each test runs once at a time, planet-wide; the next caller hears who started it."""
+
+    def test_a_second_copy_of_a_running_test_is_refused_with_who_and_when(self):
+        s = m.new_planet(42)
+        s, _ = m.start(s, "soil_assay", "hellas", 24, "Kelp", 48, 168)
+        with self.assertRaises(m.Refusal) as cm:
+            m.start(s, "soil_assay", "tharsis", 12, "Sandy", 48, 168)
+        msg = cm.exception.message
+        self.assertIn("Kelp already started", msg)
+        self.assertIn("Hellas", msg)
+        self.assertIn("1 day", msg)
+        s, _ = m.start(s, "air_sample", "tharsis", 12, "Sandy", 48, 168)      # a different test is fine
+        s, _ = m.catch_up(s, 25)
+        s, _ = m.start(s, "soil_assay", "tharsis", 12, "Sandy", 48, 168)      # free again once it ends
+
+    def test_machines_still_run_side_by_side(self):
+        s = m.new_planet(42)
+        for who in ("Kelp", "Sandy", "Kelp"):
+            s, _ = m.start(s, "polar_mirrors", "south_pole", 24, who, 48, 168)
+        with self.assertRaises(m.Refusal):
+            m.start(s, "polar_mirrors", "north_pole", 24, "Sandy", 48, 168)
 
 
 if __name__ == "__main__":

@@ -600,7 +600,9 @@ ranges, never shown.
   **Machines** (for residents, and for visitors if the keeper ticks `mars_visitor_machines`) change it: polar
   mirrors, dark dust on the caps, super greenhouse gases, warming nanorods, a magnetic shield, algae farms, soil
   microbes and, once a CO2 reserve survey shows the planet runs short, comet missions. Each machine card names
-  where the real idea comes from and says plainly what is speculative or beyond today's technology. Many machines
+  where the real idea comes from and says plainly what is speculative or beyond today's technology. Each test
+  runs once at a time across the planet: whoever starts it first gets it, and anyone else trying is told who did
+  and when the result lands, so the station shares one result instead of doubling up. Many machines
   help at first and hurt if overdone (too much warming or dust brings dust storms; too much gas harms the farms).
 - **The pause rule**: the planet only moves while something runs, and one run lasts at most `mars_test_max_h` (48)
   or `mars_machine_max_h` (168) hours. When the last run ends, Mars waits for whoever comes next, so nobody is

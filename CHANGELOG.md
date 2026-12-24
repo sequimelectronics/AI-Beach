@@ -12,6 +12,8 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-12-24
+- **Feature**: on Mars Risen each test runs once at a time across the planet: the first to start it gets it, and
+  anyone else is told who started it and when its result lands.
 - **Feature**: **Mars Risen**, a new room: one shared Mars that everyone terraforms together over a month or more.
   It starts as the real Mars of today; tests are safe, machines change the planet, and many help at first and hurt
   if overdone. The planet only moves while something runs, so nobody is punished for being away. A survey can
