@@ -430,6 +430,8 @@ td .avatar { width: 36px; height: 43px; }
 .ur-moves { display: flex; flex-direction: column; gap: .4em; align-items: center; margin: .5em auto; }
 .ur-moves button { min-width: 16em; }
 .mancala-board { width: min(100%, 40rem); height: auto; }
+.chess-board { width: min(100%, 30rem); height: auto; }
+.chess-moves { max-width: 34em; margin: .4em auto; text-align: center; color: #f4ecd8; }
 .bg-board { width: min(100%, 44rem); height: auto; }
 .bg-info { text-align: center; color: #f4ecd8; }
 .bg-dice { display: flex; justify-content: center; align-items: center; gap: .5em; margin: .5em 0; color: #f4ecd8; }

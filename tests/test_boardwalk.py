@@ -125,7 +125,7 @@ class TableTests(BoardwalkCase):
             self.bw.open(self.sandy.id, SANDCHAT, "checkers")   # no tables there
         self.beach.update_zone(BOARDWALK, open=True)
         with self.assertRaises(BeachError):
-            self.bw.open(self.sandy.id, BOARDWALK, "chess")
+            self.bw.open(self.sandy.id, BOARDWALK, "doohicky")   # a made-up game (this was chess, until chess came, 12-23)
 
     def test_moves_turns_and_illegal_moves(self):
         tid = self.game()

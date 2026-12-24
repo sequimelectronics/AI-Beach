@@ -898,6 +898,107 @@
     draw()
   }
 
+  // ------------------------------------------------------------------ Chess
+
+  const CHESS_PICK = { key: '', from: null, to: null }   // tap a piece, then a square: a tap is never a move by itself
+  // The pieces as simple drawn shapes, in a 45 x 45 box, the same on every computer (12-23: chess symbols from fonts
+  // came out half filled and half not on Windows, and an emoji pawn). Light pieces have dark edges; dark pieces light.
+  const PIECE_SHAPES = {
+    p: '<circle cx="22.5" cy="14" r="6"/><path d="M16 31 L19 20 L26 20 L29 31 Z"/><rect x="12" y="31" width="21" height="6" rx="2"/>',
+    r: '<rect x="12" y="32" width="21" height="6" rx="2"/><rect x="15.5" y="17" width="14" height="15"/>' +
+       '<path d="M13 17 L13 9 L18 9 L18 12 L20.5 12 L20.5 9 L24.5 9 L24.5 12 L27 12 L27 9 L32 9 L32 17 Z"/>',
+    n: '<path d="M13 37 L32 37 L32 31 L29 23 L31 14 L26 8 L20 9 L13 15 L11 22 L16 23 L20 19.5 L20.5 24 L14 31 Z"/>' +
+       '<circle cx="23.5" cy="13.5" r="1.6" class="eye"/>',
+    b: '<rect x="12" y="32" width="21" height="6" rx="2"/><path d="M16 32 Q22.5 28 29 32 Z"/>' +
+       '<ellipse cx="22.5" cy="20" rx="7.5" ry="10"/><circle cx="22.5" cy="7.5" r="3"/><path d="M20 16 L25 21" class="slit"/>',
+    q: '<rect x="12" y="32" width="21" height="6" rx="2"/><path d="M14 32 L31 32 L29 19 L16 19 Z"/>' +
+       '<path d="M12 19 L15 7 L18.5 15 L22.5 5 L26.5 15 L30 7 L33 19 Z"/>' +
+       '<circle cx="15" cy="7" r="2"/><circle cx="22.5" cy="5" r="2"/><circle cx="30" cy="7" r="2"/>',
+    k: '<rect x="12" y="32" width="21" height="6" rx="2"/><path d="M14 32 L31 32 L29 18 L16 18 Z"/>' +
+       '<rect x="13" y="14" width="19" height="5" rx="2"/><rect x="21" y="2" width="3" height="12"/><rect x="17.5" y="5" width="10" height="3"/>'
+  }
+  function pieceSvg (pc, x, y, S) {
+    const light = pc === pc.toUpperCase()
+    const fill = light ? '#fbfbf7' : '#2b2b2b'; const edge = light ? '#2b2b2b' : '#d8cdb8'
+    return '<g transform="translate(' + x + ' ' + y + ') scale(' + (S / 45) + ')" fill="' + fill + '" stroke="' + edge +
+      '" stroke-width="1.6" stroke-linejoin="round">' + PIECE_SHAPES[pc.toLowerCase()].replace('class="eye"', 'fill="' + edge + '" stroke="none"')
+      .replace('class="slit"', 'fill="none"') + '</g>'
+  }
+  const CFILES = 'abcdefgh'
+
+  function chessBoard (p, legal) {
+    const S = 52; const M = 22
+    const W = M * 2 + S * 8
+    const sqName = i => CFILES[i % 8] + (Math.floor(i / 8) + 1)
+    const pos = i => { const f = i % 8; const r = Math.floor(i / 8); return p.flip ? [M + S * (7 - f), M + S * r] : [M + S * f, M + S * (7 - r)] }
+    const froms = new Set(legal.map(m => m.from))
+    const tos = new Set(CHESS_PICK.from ? legal.filter(m => m.from === CHESS_PICK.from).map(m => m.to) : [])
+    const kingInCheck = p.check ? p.board.indexOf(p.turn === 0 ? 'K' : 'k') : -1
+    let out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + W + '" class="chess-board" role="img" aria-label="The chess board, from your side">' +
+      '<rect width="100%" height="100%" rx="8" fill="#5c3d22"/>'
+    for (let i = 0; i < 64; i++) {
+      const [x, y] = pos(i)
+      const name = sqName(i)
+      const light = (i % 8 + Math.floor(i / 8)) % 2 === 1
+      const last = p.last && (p.last.from === name || p.last.to === name)
+      out += '<rect x="' + x + '" y="' + y + '" width="' + S + '" height="' + S + '" fill="' + (i === kingInCheck ? '#e57373' : last ? (light ? '#f2e394' : '#c9b458') : light ? '#f0d9b5' : '#b58863') + '"/>'
+      if (name === CHESS_PICK.from) out += '<rect x="' + (x + 2) + '" y="' + (y + 2) + '" width="' + (S - 4) + '" height="' + (S - 4) + '" fill="none" stroke="#1f5f7a" stroke-width="4"/>'
+      const pc = p.board[i]
+      if (pc !== '.') out += pieceSvg(pc, x, y, S)
+      if (tos.has(name)) out += '<circle cx="' + (x + S / 2) + '" cy="' + (y + S / 2) + '" r="' + (name === CHESS_PICK.to ? 13 : 8) + '" fill="#1f5f7a" fill-opacity="' + (name === CHESS_PICK.to ? '.85' : '.5') + '"/>'
+      if (froms.has(name) || tos.has(name)) out += '<rect data-sq="' + name + '" x="' + x + '" y="' + y + '" width="' + S + '" height="' + S + '" fill="transparent"/>'
+    }
+    for (let k = 0; k < 8; k++) {
+      const f = p.flip ? 7 - k : k; const r = p.flip ? k + 1 : 8 - k
+      out += '<text x="' + (M + S * k + S / 2) + '" y="' + (W - 6) + '" text-anchor="middle" font-size="13" fill="#f4ecd8">' + CFILES[f] + '</text>'
+      out += '<text x="' + (M / 2) + '" y="' + (M + S * k + S / 2 + 5) + '" text-anchor="middle" font-size="13" fill="#f4ecd8">' + r + '</text>'
+    }
+    return out + '</svg>'
+  }
+
+  function renderChess (ctx) {
+    const { view, root } = ctx
+    const p = view.position
+    const key = view.id + ':' + p.ply
+    if (CHESS_PICK.key !== key) { CHESS_PICK.key = key; CHESS_PICK.from = null; CHESS_PICK.to = null }
+    const legal = view.your_turn ? p.legal : []
+    const draw = () => {
+      root.replaceChildren()
+      const board = svgNode(chessBoard(p, legal))
+      board.addEventListener('click', (ev) => {
+        const t = ev.target.closest('[data-sq]')
+        if (!t) return
+        const sqn = t.dataset.sq
+        if (CHESS_PICK.from && legal.some(m => m.from === CHESS_PICK.from && m.to === sqn)) CHESS_PICK.to = sqn
+        else if (legal.some(m => m.from === sqn)) { CHESS_PICK.from = sqn; CHESS_PICK.to = null }
+        draw()
+      })
+      root.append(el('div', { class: 'go-wrap' }, board))
+      if (p.result) { root.append(el('p', { class: 'hint', text: p.result })) } else {
+        root.append(el('p', { class: 'ur-roll', text: nameOf(view, p.turn) + ' to move' + (p.check ? ' (in check)' : '') }))
+      }
+      if (view.your_turn && !p.result) {
+        const choices = CHESS_PICK.from && CHESS_PICK.to ? legal.filter(m => m.from === CHESS_PICK.from && m.to === CHESS_PICK.to) : []
+        if (choices.length) {
+          root.append(el('div', { class: 'ur-moves' }, choices.map(m => el('button', {
+            type: 'button', class: 'primary',
+            text: choices.length > 1 ? 'Promote to a ' + ({ Q: 'queen', R: 'rook', B: 'bishop', N: 'knight' })[m.promo] + ' (' + m.san + ')' : 'Play ' + m.san,
+            onclick: () => ctx.move(m.san)
+          }))))
+        } else {
+          root.append(el('p', { class: 'hint', text: CHESS_PICK.from ? 'Now tap the square it goes to.' : 'Tap one of your pieces, then where it goes.' }))
+        }
+      }
+      if (p.moves.length) {
+        const start = Math.max(0, p.moves.length - 16)
+        const parts = []
+        for (let i = start; i < p.moves.length; i++) parts.push((i % 2 === 0 ? (Math.floor(i / 2) + 1) + '. ' : (i === start ? (Math.floor(i / 2) + 1) + '... ' : '')) + p.moves[i])
+        root.append(el('p', { class: 'hint chess-moves', text: 'Moves: ' + parts.join(' ') }))
+      }
+    }
+    draw()
+  }
+
   // ------------------------------------------------------------------ Hnefatafl
 
   const TAFL_PICK = { key: '', from: null, to: null }    // tap a piece, then a square: a tap is never a move by itself
@@ -1081,6 +1182,7 @@
     else if (k === 'spider') renderSpider(ctx)
     else if (k === 'mancala') renderMancala(ctx)
     else if (k === 'backgammon') renderBackgammon(ctx)
+    else if (k === 'chess') renderChess(ctx)
     else if (k === 'hexplorers') renderHexplorers(ctx)
   }
 
@@ -1098,11 +1200,12 @@
     if (p.kind === 'dots') return ' Tap a line between two dots, then draw it. Close a box and you go again.'
     if (p.kind === 'hnefatafl') return p.turn === 0 ? ' Attackers: surround the King. Tap a piece, then where it goes.' : ' Defenders: get the King to a corner. Tap a piece, then where it goes.'
     if (p.kind === 'ur') return ' Pick one of your moves below the board.'
+    if (p.kind === 'chess') return p.check ? ' You\'re in check: tap a piece that can get you out of it.' : ' Tap one of your pieces, then where it goes.'
     if (p.kind === 'backgammon') return ' Tap a checker\'s point, then where it goes. Use as many dice as you can.'
     if (p.kind === 'mancala') return ' Tap one of your pits, then sow it. Last seed in your store and you go again.'
     if (p.kind === 'seabattle') return p.can_shuffle ? ' Tap a square of their sea and fire. Before your first shot you can move your boats around.' : ' Tap a square of their sea, then fire.'
     return ''
   }
 
-  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'spades', 'wordwave', 'go', 'dots', 'seabattle', 'ur', 'hnefatafl', 'solitaire', 'spider', 'mancala', 'backgammon', 'hexplorers'] }
+  window.BeachGames = { render, tip, KINDS: ['lanterns', 'bottle', 'hearts', 'spades', 'wordwave', 'go', 'dots', 'seabattle', 'ur', 'hnefatafl', 'solitaire', 'spider', 'mancala', 'backgammon', 'chess', 'hexplorers'] }
 })()

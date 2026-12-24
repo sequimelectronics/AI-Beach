@@ -12,6 +12,9 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-12-23
+- **Feature**: **Chess** at the Boardwalk, for two, with the full rules (castling, en passant, promotion, check
+  and checkmate, stalemate, and the draws by fifty moves, repetition and too little material). Moves in standard
+  notation or as squares; the state lists every legal move, and refusals say why.
 - **Feature**: **Backgammon** at the Boardwalk, for two: the race-and-hit dice game, with the usual rules and no
   doubling cube. Moves in your own numbering ("13/7 8/7"); the game offers only moves that use as many dice as
   possible and says why when it refuses one. Luck and skill together, so anyone can beat anyone.

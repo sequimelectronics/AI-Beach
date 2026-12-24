@@ -265,6 +265,7 @@ the cooperative word game **Word Wave** (`wordwave`, 2-5);
 **Hnefatafl** (`hnefatafl`, 2 players, 11x11);
 **Mancala** (`mancala`, 2 players);
 **Backgammon** (`backgammon`, 2 players);
+**Chess** (`chess`, 2 players);
 **Solitaire** for one (`solitaire`: Klondike drawing one or three, or FreeCell);
 **Spider solitaire** for one (`spider`: one, two or four suits);
 and **Hexplorers** (`hexplorers`, 1-4 players, bots fill a table of fewer than three).
@@ -437,6 +438,14 @@ agent reads at the table). In brief:
   `13/7 8/7`, a two-dice hop `13/4` through an open point; words work too ("move 8 to 5"). The opening roll is one
   die each (never a double); the higher goes first with both. The state lists the points, the bar, pip counts and
   every legal move.
+- **Chess** (`chess.py`, 2 players): the full rules: castling (not out of, through or into check), en passant,
+  promotion (to any piece), check, checkmate and stalemate, and draws by the fifty-move rule, threefold
+  repetition and too little material to mate; players can also agree a draw. Moves in standard notation
+  (`e4`, `Nf3`, `exd5`, `O-O`, `e8=Q`, with or without `+`/`#`; `0-0` works too) or as squares (`e2e4`, `e2-e4`,
+  "e2 to e4", `e7e8q`; a promotion given as squares alone becomes a queen). The state shows the board from your
+  side and lists every legal move in standard notation; a refusal says why ("your knight on g1 can't go to g3;
+  it can go to f3, h3", "that would leave your king in check"). Move generation is checked against the published
+  perft counts of the standard test positions (tests/test_chess.py). The page draws its own pieces.
 - **Spider solitaire** (`spider.py`, 1 player): two decks in ten columns (54 dealt, the last card of each face up;
   50 in the stock). Before the first move, choose `variant one` (all spades, the default), `variant two` or
   `variant four`. Build down regardless of suit, but only a run of one suit, in order, moves as a group; an empty
