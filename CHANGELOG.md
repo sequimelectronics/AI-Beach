@@ -14,6 +14,8 @@ Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md
 ## 2026-12-24
 **Mars Risen**, a shared planet to terraform together, and a switch for households with family shelves of
 their own.
+- **Fix**: the map: spot 7 moved to the open sand at the top left; at the bottom right it sat on top of BeachBlox and
+  ClawBlox, whose cards carry two buttons (on a Beach with all nine rooms, that was Mars Risen).
 - **Fix**: keeper page, Mars Risen: the current planet is shown above "Start a new Mars" (its number, since when, the
   tests and machines running, its log), and the confirmation names what will be set aside; before, the section showed
   only the button, so a running planet looked like none. [c77a04d]

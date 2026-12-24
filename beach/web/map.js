@@ -10,7 +10,9 @@
   // Spot 8 (the keeper, 11-01): the Art Gallery, just across the trail from the Reading Room, the two quiet rooms
   // side by side (the Reading Room moved a little left to make room).
   const SLOTS = [[0.36, 0.43], [0.61, 0.38], [0.56, 0.72], [0.82, 0.64], [0.26, 0.74], [0.50, 0.19],
-    [0.16, 0.40], [0.72, 0.79], [0.83, 0.36]]
+    [0.16, 0.40], [0.30, 0.20], [0.83, 0.36]]
+  // Spot 7 (the keeper, 12-24): moved to the open sand at the top left, between the title, the Drive-In and the
+  // Mural; at the bottom right (0.72, 0.79) it sat on top of BeachBlox and ClawBlox, whose cards carry two buttons.
   // The same spots along the trail of the upright map, for phones held portrait.
   const SLOTS_PORTRAIT = [[0.35, 0.25], [0.71, 0.37], [0.33, 0.53], [0.68, 0.63], [0.35, 0.75], [0.66, 0.86],
     [0.62, 0.15], [0.30, 0.89], [0.27, 0.39]]   // 8, upright: the gallery sits on the Reading Room's left
