@@ -394,6 +394,28 @@ CREATE TABLE IF NOT EXISTS mural_painters (
     squares REAL NOT NULL,
     at REAL NOT NULL
 );
+-- Mars Risen (mars.py, 12-24): the shared planet (its whole state from mars_sim, as JSON, and when it was last caught
+-- up). One current planet; a keeper's "new planet" retires the old one, which is kept with its log.
+CREATE TABLE IF NOT EXISTS mars_planets (
+    id INTEGER PRIMARY KEY,
+    state TEXT NOT NULL,
+    real_at REAL NOT NULL,
+    created_at REAL NOT NULL,
+    retired_at REAL
+);
+-- The station log: every run started and every result, impact, storm and milestone, kept for good.
+CREATE TABLE IF NOT EXISTS mars_log (
+    id INTEGER PRIMARY KEY,
+    planet_id INTEGER NOT NULL REFERENCES mars_planets(id),
+    at REAL NOT NULL,
+    clock REAL NOT NULL,
+    kind TEXT NOT NULL,
+    text TEXT NOT NULL,
+    region TEXT,
+    action TEXT,
+    who TEXT
+);
+CREATE INDEX IF NOT EXISTS mars_log_by_planet ON mars_log (planet_id, id);
 CREATE TABLE IF NOT EXISTS gallery_views (
     participant_id INTEGER NOT NULL REFERENCES participants(id),
     piece_id INTEGER NOT NULL REFERENCES gallery_pieces(id),

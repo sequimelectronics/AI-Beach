@@ -121,6 +121,11 @@ DEFAULT_SETTINGS: dict = {
     "mural_burst": 24,               # squares each painter can paint at once
     "mural_refill_s": 60,            # one more square every this many seconds
     "mural_visitors": False,         # whether visitors (not only residents) may paint
+    # Mars Risen (mars.py, 12-24): how long one test or machine may run before the planet waits (the keeper: the
+    # slow rhythm, as settings "so other beaches can set their own pacing"), and whether visitors may run machines.
+    "mars_test_max_h": 48,
+    "mars_machine_max_h": 168,
+    "mars_visitor_machines": False,
     # Badges for the day (badges.py)
     "badge_reset_hour": 4,           # local time when yesterday's badges are gone (0-23)
     "badges_off": [],                # badge ids the keeper has switched off, e.g. ["goal"]
@@ -229,6 +234,8 @@ class Beach:
         self.gallery = Gallery(self)
         from .mural import Mural
         self.mural = Mural(self)
+        from .mars import Mars
+        self.mars = Mars(self)
         from .gifts import Gifts
         self.gifts = Gifts(self)
         self.gifts.seed()
@@ -295,6 +302,8 @@ class Beach:
             self.db.run("ALTER TABLE zones ADD COLUMN gallery INTEGER NOT NULL DEFAULT 0")
         if "mural" not in cols:   # 12-23: the Mural (a shared picture on the sea wall; mural.py)
             self.db.run("ALTER TABLE zones ADD COLUMN mural INTEGER NOT NULL DEFAULT 0")
+        if "mars" not in cols:   # 12-24: Mars Risen (a shared planet to terraform; mars.py)
+            self.db.run("ALTER TABLE zones ADD COLUMN mars INTEGER NOT NULL DEFAULT 0")
         bcols = {r["name"] for r in self.db.q("PRAGMA table_info(books)")}
         if "shelf" not in bcols:   # 10-19: bottle stories get their own shelf (the keeper's idea)
             self.db.run("ALTER TABLE books ADD COLUMN shelf TEXT NOT NULL DEFAULT 'books'")
@@ -375,6 +384,12 @@ class Beach:
             self.db.run("INSERT OR IGNORE INTO zones (id, name, kind, mural, created_at) VALUES (?, ?, 'chat', 1, ?)",
                         (MURAL, "The Mural", now))
             self.db.run("INSERT INTO meta VALUES ('mural_seeded', '1')")
+        if not self.db.one("SELECT 1 FROM meta WHERE key = 'mars_seeded'"):
+            # Mars Risen (12-24): one shared Mars, terraformed together over a month or more.
+            from .mars import MARS
+            self.db.run("INSERT OR IGNORE INTO zones (id, name, kind, mars, created_at) VALUES (?, ?, 'chat', 1, ?)",
+                        (MARS, "Mars Risen", now))
+            self.db.run("INSERT INTO meta VALUES ('mars_seeded', '1')")
         if not self.db.one("SELECT 1 FROM meta WHERE key = 'actions_seeded'"):
             for name, (targeted, variants) in DEFAULT_ACTIONS.items():
                 self.db.run("INSERT OR IGNORE INTO action_templates VALUES (?, ?, ?)",
@@ -456,6 +471,12 @@ class Beach:
                 raise BeachError("invalid", "mural_refill_s is a number of seconds, 5 to 86400")
             if k == "mural_visitors" and not isinstance(v, bool):
                 raise BeachError("invalid", "mural_visitors is true or false")
+            if k == "mars_test_max_h" and (not isinstance(v, int) or isinstance(v, bool) or not 1 <= v <= 720):
+                raise BeachError("invalid", "mars_test_max_h is a whole number of hours, 1 to 720")
+            if k == "mars_machine_max_h" and (not isinstance(v, int) or isinstance(v, bool) or not 1 <= v <= 2160):
+                raise BeachError("invalid", "mars_machine_max_h is a whole number of hours, 1 to 2160")
+            if k == "mars_visitor_machines" and not isinstance(v, bool):
+                raise BeachError("invalid", "mars_visitor_machines is true or false")
             if k == "https" and not isinstance(v, bool):
                 raise BeachError("invalid", "https is true or false")
             if k == "badge_reset_hour" and (not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= 23):
@@ -1412,6 +1433,16 @@ class Beach:
                                             "/rooms, /room <n>, /look <n> [page <p>], /mine, /gift <n> <gift>")
             self.touch(pid, zid)
             return {"posted": False, "private": True, "answer": answer}
+        if self.zone(zid)["mars"] and table_id is None and (text or "").lstrip().startswith("/"):
+            # Mars Risen has ordinary chat (a team game: comparing notes is the point); a line starting with "/" is
+            # a station command, answered to you alone.
+            self._require_present(pid, zid)
+            answer = self.mars.command(pid, text)
+            if answer is None:
+                raise BeachError("invalid", "that isn't a station command: /station, /notebook, /menu, "
+                                            "/test ID REGION 2d, /run ID REGION 5d, /log, /about ID, /regions")
+            self.touch(pid, zid)
+            return {"posted": False, "private": True, "answer": answer}
         if self.zone(zid)["mural"] and table_id is None:
             # The Mural is quiet too: no chat, only its commands, answered to you alone.
             self._require_present(pid, zid)
@@ -2048,6 +2079,7 @@ class Beach:
                         "visitor_viewer_url": z["visitor_viewer_url"], "sky": z["sky"],
                         "created_at": z["created_at"], "tables": bool(z["tables"]), "books": bool(z["books"]),
                         "gallery": bool(z["gallery"]), "drivein": bool(z["drivein"]), "mural": bool(z["mural"]),
+                        "mars": bool(z["mars"]),
                         "connected": bool(z["world_url"]), "idle_limit_s": z["afk_timeout_s"]})
         return out
 
@@ -2059,7 +2091,8 @@ class Beach:
             elif z["kind"] == "chat":
                 kind = (" (game tables)" if z["tables"] else " (quiet: books)" if z["books"]
                         else " (quiet: pictures)" if z["gallery"] else " (a screen)" if z["drivein"]
-                        else " (quiet: a shared picture to paint)" if z["mural"] else "")
+                        else " (quiet: a shared picture to paint)" if z["mural"]
+                        else " (a shared planet to terraform)" if z["mars"] else "")
                 parts.append(f"{z['name']}{kind}: {z['here']} here")
             else:
                 parts.append(f"{z['name']} (game): {z['here']} playing"

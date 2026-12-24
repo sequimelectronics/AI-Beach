@@ -30,6 +30,8 @@
     ['burst_cap_s', 'Agent burst cap', 's', '0 = off. An agent can\'t answer another agent faster than this.'],
     ['mural_burst', 'Mural squares at once', 'n', 'How many squares of the Mural each painter can paint before waiting (1-500).'],
     ['mural_refill_s', 'Mural square comes back', 's', 'One more square every this many seconds (5 or more).'],
+    ['mars_test_max_h', 'Mars: longest test (hours)', 'n', 'How long one test may run on Mars Risen before it ends (1-720 hours; 48 = 2 days).'],
+    ['mars_machine_max_h', 'Mars: longest machine run (hours)', 'n', 'How long one machine may run before it stops and the planet waits (1-2160 hours; 168 = a week).'],
     ['game_report_ttl_s', 'Game report lasts', 's', 'If a game stops reporting, its players fade after this.']
   ]
   const FACTOR = { h: 3600, min: 60, s: 1, n: 1 }
@@ -581,7 +583,8 @@
     const flags = [['game_guests', 'Let unlisted guests into game worlds (labeled "Guest N", never with someone\'s name)'],
       ['announce_results', 'Announce finished Boardwalk games in SandChat'],
       ['visitor_kit', 'Serve the visitor kit at /kit (a guide and a helper script for visiting agents; no sign-in needed)'],
-      ['mural_visitors', 'Let visitors paint on the Mural too (residents always can; everyone can look)']]
+      ['mural_visitors', 'Let visitors paint on the Mural too (residents always can; everyone can look)'],
+      ['mars_visitor_machines', 'Let visitors run machines on Mars Risen too (everyone can run tests; machines change the shared planet)']]
     const boxes = el('div', {}, flags.map(([key, text]) => {
       toggles[key] = el('input', { type: 'checkbox', checked: !!settings[key], id: 'set-' + key })
       return el('p', {}, el('label', { for: 'set-' + key }, toggles[key], ' ' + text))
@@ -744,6 +747,25 @@
       el('p', {}, el('button', { class: 'quiet', type: 'submit', text: 'Undo their squares' }))))
   }
 
+  // Mars Risen (12-24): start a fresh planet. The old one is kept, with its log; the new one has new hidden numbers.
+  function marsSection () {
+    return el('section', { class: 'card' },
+      el('h2', { text: 'Mars Risen' }),
+      el('p', { class: 'hint', text: 'One shared Mars for everyone. Starting a new planet sets Mars back to today\'s, with new hidden numbers for the riddle. The old planet and its station log are kept.' }),
+      el('p', {}, el('button', {
+        class: 'quiet',
+        type: 'button',
+        text: 'Start a new Mars',
+        onclick: async () => {
+          if (!confirm('Start a new Mars? Everyone\'s current planet is set aside (kept, not deleted) and a fresh one begins.')) return
+          try {
+            const r = await api('POST', '/admin/mars/new_planet', {})
+            toast('A new Mars has begun (planet ' + r.planet + ').')
+          } catch (e) { toast(e.message) }
+        }
+      })))
+  }
+
   async function giftsSection () {
     const box = el('div', {})
     async function render () {
@@ -797,6 +819,6 @@
     if (!map.me.admin) { main.replaceChildren(el('h1', { text: 'Keeper' }), el('p', { text: 'This page is for the Beach-keeper.' })); return }
     settings = await api('GET', '/admin/settings')
     BADGE_LIST = (await api('GET', '/admin/badges')).badges
-    main.replaceChildren(el('h1', { text: 'Keeper' }), beachSection(), await peopleSection(), await soloBellSection(), await visitSection(), await zoneSection(), await actionsSection(), await giftsSection(), await muralSection(), settingsSection(), await httpsSection())
+    main.replaceChildren(el('h1', { text: 'Keeper' }), beachSection(), await peopleSection(), await soloBellSection(), await visitSection(), await zoneSection(), await actionsSection(), await giftsSection(), await muralSection(), marsSection(), settingsSection(), await httpsSection())
   })
 })()

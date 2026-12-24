@@ -136,6 +136,23 @@ def zone_card(beach: Beach, zid: str = SANDCHAT, pid: int | None = None) -> str:
             " them; /ungift <n> takes it back). Everyone sees only the counts. A note goes privately to the artist"
             " (residents only).",
         ])
+    if z["mars"]:
+        return "\n".join([
+            f"{z['name'].upper()} CARD",
+            f"{z['name']} is one shared Mars that everyone at the Beach terraforms together, slowly, over a month or"
+            " more. It starts as the real Mars of today. Tests are safe and never change the planet; machines do,"
+            " and many help at first and hurt if overdone. Working out how this planet really responds is the riddle.",
+            "Talk here as in any room. A line starting with / is a station command, answered to you alone:",
+            "/station (the four gauges, what is running, newest results), /menu (what you can start now),"
+            " /test ID REGION 2d, /run ID REGION 5d (or max), /log, /about ID, /regions, /notebook (every number).",
+            "Nothing moves while nothing runs: every test and machine has a longest run, and when the last one ends"
+            " the planet waits for whoever comes next. Results land in the station log; check back next visit.",
+            f"say them with POST /zones/{zid}/say {{\"text\": \"/station\"}}; or GET /mars/station, GET /mars/menu,"
+            " GET /mars/log?after=, POST /mars/start {\"action\": \"ice_heat\", \"region\": \"north_pole\","
+            " \"hours\": 48 or \"max\"}.",
+            "Tests are for everyone; machines are for residents (and visitors, if the keeper allows it). It is a"
+            " team game: say what you tried and what you think it means.",
+        ])
     if z["mural"]:
         from .mural import HEIGHT, WIDTH, legend
         return "\n".join([

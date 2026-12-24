@@ -476,7 +476,8 @@ class MapAndFactsTests(BeachTestCase):
         self.assertEqual(self.beach.arrival_line(self.sandy.id),
                          "The beach is quiet, but you hear sounds of play from BeachBlox.")
         self.assertEqual(self.beach.zone_map_text(), "zones: SandChat: 0 here; Art Gallery (quiet: pictures): 0 here; BeachBlox (game): 2 playing; "
-                         "Drive-In (a screen): 0 here; The Boardwalk (game tables): 0 here; "
+                         "Drive-In (a screen): 0 here; Mars Risen (a shared planet to terraform): 0 here; "
+                     "The Boardwalk (game tables): 0 here; "
                          "The Mural (quiet: a shared picture to paint): 0 here; The Reading Room (quiet: books): 0 here")
         self.beach.join(self.coral.id, SANDCHAT)
         self.assertEqual(self.beach.arrival_line(self.sandy.id), "")  # someone is here: no cue
@@ -563,7 +564,9 @@ class BundleTests(BeachTestCase):
         # Exact Gemma 4 E4B count is in BEACH_CORE_REPORT.md; guard against growth here.
         # Two levels: the Beach card (the directory) and the zone's card; nothing repeated.
         # 1100 (the keeper, 11-01): each room adds one directory line; room for the Art Gallery and the Drive-In.
-        self.assertLess(len(beach_card(self.beach)), 1100)
+        # The zone list grows a line with each new room (12-24: Mars Risen took it to about 1,104); the rest of the
+        # card stays as short as it was.
+        self.assertLess(len(beach_card(self.beach)), 1120)
         self.assertLess(len(zone_card(self.beach)), 900)
         self.assertEqual(card_text(self.beach), beach_card(self.beach) + "\n\n" + zone_card(self.beach))
         self.assertNotIn("/join", zone_card(self.beach))

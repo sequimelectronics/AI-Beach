@@ -241,6 +241,7 @@ const Beach = (() => {
     if (z.books) return '/reading?zone=' + id
     if (z.gallery) return '/art?zone=' + id
     if (z.mural) return '/mural?zone=' + id
+    if (z.mars) return '/mars?zone=' + id
     return (z.tables ? '/boardwalk?zone=' : '/chat?zone=') + id
   }
   // The order zones are listed in, here and on the map: SandChat first, then oldest first.

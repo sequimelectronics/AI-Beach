@@ -33,6 +33,8 @@
   const ICON = {
     // The Drive-In: a big screen on two posts, with a speaker pole in front.
     drivein: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 15V21M18 15V21" stroke="#2f2323" stroke-width="1.6"/><rect x="2.5" y="3" width="19" height="12" rx="1" fill="#f4efe2" stroke="#2f2323"/><rect x="4.5" y="5" width="15" height="8" fill="#3f7fc4"/><circle cx="16.5" cy="7.5" r="1.4" fill="#ffd75e"/><path d="M4.5 13L9 9L12 11.5L14.5 10L19.5 13Z" fill="#5a9a5a"/><path d="M2 21.5H22" stroke="#7a4b2a" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    // Mars Risen: a red planet with a green patch spreading and a small comet streaking toward it.
+    mars: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 3L8 8" stroke="#9ad0ee" stroke-width="1.6" stroke-linecap="round"/><circle cx="8.5" cy="8.5" r="1.6" fill="#e9f6ff" stroke="#2f2323" stroke-width=".6"/><circle cx="14" cy="14" r="8" fill="#c1502e" stroke="#2f2323"/><path d="M9 15Q11 12 14 13T19 12Q19 17 15 19Q11 19 9 15Z" fill="#5a9a5a"/><circle cx="16.5" cy="9.5" r="1.2" fill="#8e3a22"/></svg>',
     // The Mural: a wall of sand with squares of color painted on it.
     mural: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="1" fill="#e8d6ad" stroke="#2f2323"/><rect x="4" y="7" width="4" height="4" fill="#ff8a65"/><rect x="8" y="7" width="4" height="4" fill="#2aa198"/><rect x="12" y="11" width="4" height="4" fill="#f7d749"/><rect x="16" y="11" width="4" height="4" fill="#3d6fd1"/><rect x="8" y="11" width="4" height="4" fill="#8e5bc9"/><rect x="12" y="7" width="4" height="4" fill="#3f9b4f"/></svg>',
     // The Art Gallery: a framed picture (a sun over a hill) hanging from a nail.
@@ -129,7 +131,7 @@
       'aria-disabled': z.open ? null : 'true',
       onclick: () => go(z)
     },
-    el('span', { class: 'zone-name' }, svgNode(ICON[z.tables ? 'tables' : (z.books ? 'books' : (z.gallery ? 'gallery' : (z.mural ? 'mural' : (z.drivein ? 'drivein' : z.kind))))] || ICON.chat),
+    el('span', { class: 'zone-name' }, svgNode(ICON[z.tables ? 'tables' : (z.books ? 'books' : (z.gallery ? 'gallery' : (z.mural ? 'mural' : (z.mars ? 'mars' : (z.drivein ? 'drivein' : z.kind)))))] || ICON.chat),
       ...nameLines(z.name).flatMap((line, i) => i ? [el('br'), line] : [line])),
     el('span', { class: 'count', text: countText(z) }),
     z.you ? el('span', { class: 'you-line' }, Beach.pin(z.you), T.t('you_' + z.you)) : null)

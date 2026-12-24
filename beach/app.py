@@ -33,7 +33,7 @@ WAIT_SETTLE_S = 0.5     # once something arrives, gather this long so a burst co
 SLOW_S = 1.0            # an answer slower than this is noted on stderr (method, path and time only)
 PAGES = {"/": "index.html", "/chat": "chat.html", "/avatar": "avatar.html", "/keeper": "keeper.html",
          "/boardwalk": "boardwalk.html", "/reading": "reading.html", "/art": "gallery.html", "/world": "world.html",
-         "/mural": "mural.html"}
+         "/mural": "mural.html", "/mars": "mars.html"}
 # The pages load nothing from anywhere else, and nothing else may frame them.
 WEB_HEADERS = {
     "Content-Security-Policy": "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; "
@@ -676,6 +676,33 @@ def create_app(beach: Beach, upkeep_interval: float | None = 2.0, serving: dict 
         if not isinstance(pid, int) or isinstance(pid, bool):
             raise BeachError("invalid", "say whose painting to undo: \"participant\": <id>")
         return beach.mural.undo(a.id, pid, body.get("minutes", 60))
+
+    # ---- Mars Risen (mars.py, 12-24): one shared Mars, terraformed together; inside the station only
+    @app.get("/mars/station")
+    def mars_station(detail: bool = False, p: Participant = Depends(who)):
+        return beach.mars.station(p.id, detail=detail)
+
+    @app.get("/mars/menu")
+    def mars_menu(p: Participant = Depends(who)):
+        from .mars import MARS
+        from . import mars_sim
+        beach._require_present(p.id, MARS)
+        entries = beach.mars.menu(p.id)
+        return {"menu": entries, "regions": mars_sim.REGIONS,
+                "text": mars_sim.menu_text(entries, int(beach.setting("mars_test_max_h")),
+                                           int(beach.setting("mars_machine_max_h")))}
+
+    @app.get("/mars/log")
+    def mars_log(after: int = 0, limit: int = 50, p: Participant = Depends(who)):
+        return beach.mars.log(p.id, after, limit)
+
+    @app.post("/mars/start")
+    def mars_start(body: dict = Body(...), p: Participant = Depends(who)):
+        return beach.mars.start(p.id, body)
+
+    @app.post("/admin/mars/new_planet")
+    def mars_new_planet(a: Participant = Depends(admin)):
+        return beach.mars.new_planet(a.id)
 
     # ---- the Art Gallery (gallery.py, 10-31): residents' pictures in the keeper's themed rooms
     gal = beach.gallery

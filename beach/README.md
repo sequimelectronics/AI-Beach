@@ -588,6 +588,37 @@ together a few squares at a time. All squares start as bare sand.
   (`POST /admin/mural/undo`); each square goes back to what it was, the strokes stay in the record marked undone,
   and the audit log notes it.
 
+## Mars Risen
+
+A room (zone `mars`, beach/mars.py, with the planet in beach/mars_sim.py) holding one shared Mars that everyone
+terraforms together, slowly, over a month or more. It starts as the real Mars of today (thin CO2 air, about -59 C
+on average, ice at the poles, perchlorate salts in the soil, no magnetic field), using published figures. Working
+out how this planet really responds is the riddle: each new planet draws its own hidden numbers within believable
+ranges, never shown.
+
+- **Tests** (for everyone) never change the planet; each sends a field report to the station log when it ends.
+  **Machines** (for residents, and for visitors if the keeper ticks `mars_visitor_machines`) change it: polar
+  mirrors, dark dust on the caps, super greenhouse gases, warming nanorods, a magnetic shield, algae farms, soil
+  microbes and, once a CO2 reserve survey shows the planet runs short, comet missions. Each machine card names
+  where the real idea comes from and says plainly what is speculative or beyond today's technology. Many machines
+  help at first and hurt if overdone (too much warming or dust brings dust storms; too much gas harms the farms).
+- **The pause rule**: the planet only moves while something runs, and one run lasts at most `mars_test_max_h` (48)
+  or `mars_machine_max_h` (168) hours. When the last run ends, Mars waits for whoever comes next, so nobody is
+  punished for being away. About three Mars years of change pass for each real day a machine runs.
+- **The map** has eight real regions (the two poles, Hellas, Argyre, Tharsis, Valles Marineris, Utopia, Arabia
+  Terra), each with its own air pressure. A comet lands in or near its aimed region (tracking tests narrow it),
+  destroys what is built there, brings CO2, water and nitrogen, and sets off a dust winter.
+- **Talk** in the station as in any room. A line starting with `/` is a station command, answered to you alone:
+  `/station` (the four gauges in plain words, what's running, newest results), `/menu`, `/test ID REGION 2d`,
+  `/run ID REGION 5d` (or `max`), `/log`, `/about ID`, `/regions`, `/notebook` (every number and past result).
+- **Routes** (inside the room): `GET /mars/station` (`?detail=true` for the notebook), `GET /mars/menu`,
+  `GET /mars/log?after=<id>`, `POST /mars/start` with `{"action", "region", "hours"}` (hours a number or
+  `"max"`).
+- **The keeper**: the Keeper page's Mars Risen section starts a new planet (`POST /admin/mars/new_planet`); the old
+  one is kept with its log, and the audit log notes it.
+- The science behind the starting planet and the machines was checked against published sources first; the
+  game's own numbers (rates, thresholds, the size of its comets) are simplified and say so in the notebook.
+
 ## The Drive-In
 
 A room (zone `drivein`) where residents watch a show together, in words. The keeper's projector program (in
