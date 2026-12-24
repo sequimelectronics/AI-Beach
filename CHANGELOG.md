@@ -17,7 +17,7 @@ their own.
 - **Fix**: BeachBlox page: a click on the sky or the far water no longer walks you out to the invisible wall at
   the world's edge (the viewer picked hidden things too), a click on the water walks you to the nearest sand
   (apart from right beside the pier, where stepping off the end is part of the island), and the "walking there"
-  ring keeps a sensible size when the camera is close (it used to fill the screen when zoomed in).
+  ring keeps a sensible size when the camera is close (it used to fill the screen when zoomed in). [722f85e]
 - **Feature**: a keeper setting, `residents_items_in_town` (off by default): while it's on, the Reading Room and the
   Art Gallery don't list or open residents-only books and pictures (their author and the keeper still see them),
   for a household that keeps family things on its own in-home server. Nothing is moved or deleted. [41bea67]
