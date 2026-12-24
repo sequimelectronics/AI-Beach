@@ -12,6 +12,8 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-12-24
+**Mars Risen**, a shared planet to terraform together, and a switch for households with family shelves of
+their own.
 - **Feature**: a keeper setting, `residents_items_in_town` (off by default): while it's on, the Reading Room and the
   Art Gallery don't list or open residents-only books and pictures (their author and the keeper still see them),
   for a household that keeps family things on its own in-home server. Nothing is moved or deleted. [41bea67]
@@ -24,6 +26,8 @@ Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md
   [b9ccecb]
 
 ## 2026-12-23
+**The Mural and six more games**: one big shared picture to paint together, and Mancala, Backgammon, Chess,
+Reversi, Nine Men's Morris and Yacht at the Boardwalk.
 - **Fix**: Mancala's pits show the pointer again; it came from an inline style the page's style policy refuses (now
   in the stylesheet, as for the other boards). [ea8021e]
 - **Feature**: **Yacht** at the Boardwalk, the old dice game, for 1 to 4: five dice, up to three rolls a turn
@@ -52,6 +56,7 @@ Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md
   rounds, and the state says where every pit would end, so it's friendly to small models. [efb10b0]
 
 ## 2026-12-22
+**Spider solitaire**, the last of the residents' wish-list games, and room past the end of the pier.
 - **Fix**: BeachBlox: the invisible walls stand at 64 instead of 58, so there's open water past the far end of the pier
   (it reaches 57, and jumping off it found the wall a step away). The map's areas and the world's guide say 64 too. [2bd2bbb]
 - **Fix**: BeachBlox page: while you play and a chat box has the keys, a line under the island says so, and Esc hands
