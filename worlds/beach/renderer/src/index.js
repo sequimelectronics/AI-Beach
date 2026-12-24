@@ -8,6 +8,7 @@
 // never fetches it from the internet.
 import * as THREE from '../../static/vendor/three/build/three.module.min.js'
 import { buildChibi, disposeChibi, guestLook } from './chibi.js'
+import { landingSpot, markerScale } from './walk.js'
 
 const COLLIDER_DEBUG_FILL_MATERIAL = new THREE.MeshBasicMaterial({
   color: 0x00d8ff,
@@ -799,7 +800,30 @@ function createPlayControls(ctx, camera, scene, entityObjects) {
     if (api) api.clearSelectedPlayer ? api.clearSelectedPlayer() : api.selectPlayer(null)
   }
 
-  // What's under the pointer: a person (their name), or a spot to walk to.
+  // three.js picks hidden things too (the invisible walls at the world's edge): only what's drawn counts.
+  function shown (o) {
+    for (; o; o = o.parent) if (o.visible === false) return false
+    return true
+  }
+  function roleOf (o) {
+    for (; o; o = o.parent) if (o.userData && typeof o.userData.role === 'string') return o.userData.role
+    return ''
+  }
+  // The tops of the sand and of the pier's planks, from above (see walk.js).
+  function shapes (role) {
+    const out = []
+    for (const obj of entityObjects.values()) {
+      const u = obj.userData
+      if (u.role !== role || !Array.isArray(u.size)) continue
+      const top = obj.position.y + u.size[1] / 2
+      if (u.primitive === 'cylinder') out.push({ kind: 'disc', x: obj.position.x, z: obj.position.z, r: u.size[0] / 2, top })
+      else out.push({ kind: 'box', x: obj.position.x, z: obj.position.z, sx: u.size[0], sz: u.size[2], top })
+    }
+    return out
+  }
+
+  // What's under the pointer: a person (their name), or a spot to walk to (a click on the water walks
+  // to the nearest sand, apart from right beside the pier: walk.js).
   function pick (ev) {
     const rect = canvas.getBoundingClientRect()
     ndc.set(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1)
@@ -807,7 +831,7 @@ function createPlayControls(ctx, camera, scene, entityObjects) {
     raycaster.camera = camera
     const targets = [...entityObjects.values()]
     for (const hit of raycaster.intersectObjects(targets, true)) {
-      if (hit.object.isSprite || hit.point.y > 40) continue
+      if (hit.object.isSprite || hit.point.y > 40 || !shown(hit.object)) continue
       let o = hit.object
       while (o && !(o.userData && o.userData.isPlayer)) o = o.parent
       if (o) return { person: o.userData.entityId }
@@ -817,9 +841,16 @@ function createPlayControls(ctx, camera, scene, entityObjects) {
         if (!obj.userData.isPlayer) continue
         if (Math.hypot(obj.position.x - hit.point.x, obj.position.z - hit.point.z) < 1.6) return { person: obj.userData.entityId }
       }
-      return { spot: hit.point }
+      const role = roleOf(hit.object)
+      const spot = landingSpot(hit.point, role === 'SeaFloor' || role === 'Ocean', shapes('Sand'), shapes('Plank'))
+      return spot ? { spot } : null
     }
     return null
+  }
+
+  // The ring keeps a sensible size on screen when the camera is close (walk.js, markerScale).
+  function sizeMarker () {
+    if (marker && marker.visible) marker.scale.setScalar(markerScale(camera.position.distanceTo(marker.position)))
   }
 
   function showMarker (p) {
@@ -830,6 +861,7 @@ function createPlayControls(ctx, camera, scene, entityObjects) {
     }
     marker.position.set(p.x, p.y + 0.08, p.z)
     marker.visible = true
+    sizeMarker()
     markerUntil = performance.now() + 1500
     setTimeout(() => { if (marker && performance.now() >= markerUntil) marker.visible = false }, 1600)
   }
@@ -875,6 +907,7 @@ function createPlayControls(ctx, camera, scene, entityObjects) {
   try { if (window.parent !== window) window.parent.postMessage({ type: 'beach-session-please' }, '*') } catch (_) {}
   return {
     setPlayers (list) { players = Array.isArray(list) ? list : [] },
+    frame () { sizeMarker() },
     dispose () {
       window.removeEventListener('message', onMessage)
       canvas.removeEventListener('pointerdown', onDown)
@@ -1084,6 +1117,9 @@ export function createRenderer(ctx) {
       if (!obj) {
         obj = createEntityVisual(entity)
         obj.userData.entityId = entity.id
+        obj.userData.role = (entity.render && entity.render.role) || ''
+        obj.userData.primitive = (entity.render && entity.render.primitive) || ''
+        obj.userData.size = Array.isArray(entity.size) ? entity.size : null
         entityObjects.set(entity.id, obj)
         scene.add(obj)
       }
@@ -1195,6 +1231,7 @@ export function createRenderer(ctx) {
         : Math.min(clock.getDelta(), 0.05)
       updateClouds(clouds, dt)
       updateScene(obs, dt)
+      controls.frame()
       updateBanner(obsState)
       renderer.render(scene, camera)
     },
