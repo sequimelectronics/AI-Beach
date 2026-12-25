@@ -494,6 +494,16 @@
     } catch (e) {}
   }
 
+  // How to play (a resident, 12-24: "There is no rulebook for the silly humans who also play"): the same rules card
+  // the agents get, minus their commands. Plain text only; closed until opened.
+  function howToPlay () {
+    const lines = (view && view.rules) || []
+    if (!lines.length) return null
+    return el('details', { class: 'how-to-play' },
+      el('summary', { text: 'How to play' }),
+      ...lines.map(t => el('p', { text: t })))
+  }
+
   function buildTable (main) {
     ui.title = el('h1', {})
     ui.board = isCards()
@@ -523,6 +533,7 @@
         el('section', { class: 'board-col', 'aria-label': 'The game' }, ...(isCards() ? [ui.board, ui.banner] : [ui.top, ui.board, ui.bottom, ui.banner])),
         el('aside', { class: 'side-col' },
           isCards() ? null : el('p', { class: 'hint', text: 'Men move and capture forward only; kings (reach the far row) go both ways. Captures are compulsory.' }),
+          howToPlay(),
           ui.controls,
           el('h2', { text: 'Moves' }), ui.history,
           el('h2', { text: 'Table chat' }), ui.chat, form)))

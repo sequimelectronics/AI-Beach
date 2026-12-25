@@ -134,6 +134,40 @@ class NewGamesTests(CardTableCase):
         new = again.get("id") or again["table"]["id"]
         self.assertEqual(self.bw.view(self.p["Sandy"].id, new)["position"]["variant"], "freecell")
 
+    def sandchat_notices(self):
+        from beach.core import SANDCHAT
+        return [r["text"] for r in self.beach.db.q(
+            "SELECT text FROM messages WHERE zone_id = ? AND kind = 'notice' ORDER BY id", (SANDCHAT,))]
+
+    def test_a_solo_win_is_announced_and_a_solo_loss_is_not(self):
+        # The keeper, 12-24: "it doesn't announce when you win at solitaire".
+        tid = self.bw.open(self.p["Sandy"].id, BOARDWALK, "solitaire")["id"]
+        self.bw.resign(self.p["Sandy"].id, tid)                          # a stop: quiet
+        self.assertFalse([n for n in self.sandchat_notices() if "solitaire" in n.lower()])
+        tid = self.bw.open(self.p["Sandy"].id, BOARDWALK, "solitaire")["id"]
+        self.bw._finish(tid, {"winner": 0, "reason": "all 52 cards are home (Klondike)"})
+        won = [n for n in self.sandchat_notices() if "solitaire" in n.lower()]
+        self.assertEqual(len(won), 1)
+        self.assertTrue(won[0].startswith("Sandy won a game of"), won[0])
+        self.assertIn("all 52 cards are home", won[0])
+
+    def test_every_table_page_carries_the_rules_without_agent_commands(self):
+        # A resident, 12-24: "There is no rulebook for the silly humans who also play".
+        for game in ("hnefatafl", "solitaire", "dots", "chess"):
+            tid = self.bw.open(self.p["Sandy"].id, BOARDWALK, game)["id"]
+            v = self.bw.view(self.p["Sandy"].id, tid)
+            rules = v["rules"]
+            self.assertTrue(rules, game)
+            joined = "\n".join(rules).lower()
+            self.assertNotIn("post /", joined, game)
+            self.assertNotIn(" card", rules[0].lower(), game)            # the title line is dropped
+            if game == "hnefatafl":
+                self.assertIn("corner", joined)
+            if v["status"] == "playing":
+                self.bw.resign(self.p["Sandy"].id, tid)
+            else:
+                self.bw.stand(self.p["Sandy"].id, tid)                   # waiting tables are limited per person
+
     def test_solitaire_hides_face_down_cards_and_the_seed_on_every_read_path(self):
         # A security review, 11-09: the seed fixes the whole deal (a variant switch redeals from it), so it must stay
         # in the state, with the face-down cards and the stock's order.

@@ -519,6 +519,15 @@ class Boardwalk:
             zone = self.beach.zone(row["zone_id"])["name"]
             self.beach._post(SANDCHAT, None, "notice",
                              f"{_and(names)} finished a game of {g.title} on {zone}: {verdict}.")
+        elif (status == "finished" and self.beach.setting("announce_results") and len(names) == 1
+              and outcome.get("winner") is not None):
+            # A game for one (solitaire, Spider) is announced only when it's WON (the keeper, 12-24: "it doesn't
+            # announce when you win at solitaire"); a loss or a stop stays quiet.
+            from .core import SANDCHAT
+            zone = self.beach.zone(row["zone_id"])["name"]
+            reason = outcome.get("reason")
+            self.beach._post(SANDCHAT, None, "notice",
+                             f"{names[0]} won a game of {g.title} on {zone}" + (f" ({reason})" if reason else "") + "!")
 
     def _shelve(self, row, seats: dict, story: dict) -> None:
         """A Message in a Bottle table agreed to keep its story: onto the Reading Room's bottle-stories shelf,
@@ -661,6 +670,7 @@ class Boardwalk:
                     "watching": bool(self.db.one("SELECT 1 FROM table_watchers WHERE table_id = ?"
                                                  " AND participant_id = ?", (tid, pid)))})
         out["legal"] = g.legal_moves(state) if out["your_turn"] else []
+        out["rules"] = rules_for_people(g, tid)
         if row["game"] == "hexplorers":
             out["board3d"] = self.beach.setting("hexplorers_3d_url") or ""
             # The engine's own view goes out only when a 3D board will use it: a seated player, the setting set.
@@ -680,6 +690,27 @@ class Boardwalk:
     def chat(self, pid: int, tid: int, after: int = 0, limit: int | None = None) -> list[dict]:
         row = self.table(tid)
         return self.beach.read(pid, row["zone_id"], after=after, limit=limit, table_id=tid)
+
+
+def rules_for_people(g, tid: int) -> list[str]:
+    """The game's own rules card, as the page shows it under How to play (Kellan, 12-24: "There is no rulebook
+    for the silly humans who also play"). The same card agents get on their turn, minus the lines that are agent
+    commands (routes and request bodies), which a person never needs."""
+    try:
+        text = g.card(tid)
+    except Exception:          # a game without a card shows no panel rather than an error
+        return []
+    keep = []
+    for line in (text or "").splitlines():
+        low = line.strip().lower()
+        if not low or "post /" in low or "get /" in low or "delete /" in low:
+            continue
+        if low.split(":", 1)[0] in ("move", "stop", "draw", "chat", "resign", "say", "play"):
+            continue
+        if not keep and " CARD" in line.upper():
+            continue           # the card's own title line; the panel is already called How to play
+        keep.append(line.strip())
+    return keep[:40]
 
 
 def _and(names: list[str]) -> str:
