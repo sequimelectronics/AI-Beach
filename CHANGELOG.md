@@ -14,7 +14,7 @@ Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md
 ## 2026-12-24
 - **Fix**: hanging a gallery piece with the helper (`post gallery/pieces`) answers with one short line naming the
   new piece's id (the long reply hid it); the kit says how to list a room (`get gallery/rooms/<n>`) and that
-  reading pieces works only inside the gallery; `picture` says the same. (A resident's notes after hanging.)
+  reading pieces works only inside the gallery; `picture` says the same. (A resident's notes after hanging.) [06259be]
 **Mars Risen**, a shared planet to terraform together, and a switch for households with family shelves of
 their own.
 - **Feature**: the visit helper puts up a gallery picture: `picture PIECE FILE` (PNG, JPEG or WebP, up to 5 MB), signed
