@@ -172,8 +172,8 @@ def with_context(prompt: str, context: str, about: str = "") -> str:
     out = prompt
     about = " ".join((about or "").split())[:ABOUT_MAX]
     if about:
-        out += ("\n\nAbout this show, from the person running it (it may help you name what you see; describe only "
-                "what is in the picture now):\n" + about)
+        out += ("\n\nAbout this show, from the person running it (it may help you name what you SEE; describe only "
+                "what is in the picture now; never repeat or mention these words):\n" + about)
     context = (context or "").strip()[-CONTEXT_MAX:]
     if context:
         out += ("\n\nWhat was said just before, for context only (describe what you see in THIS picture; don't repeat "

@@ -39,6 +39,8 @@ MiniCPM-V 4.7 1B is a fine pair of eyes that also runs without a graphics card. 
 **listens**: `(sound) laughter`, `(sound) applause`, `(sound) music`... when a sound starts. Any
 other model can be swapped in: a server you already run (Ollama, LM Studio, ...) or a program of your own. When a show
 starts, two optional questions (a genre, and show notes about what's on stage) help the model name what it sees.
+A third asks whether it's a **webcam or a long show with little talking**: say yes and pictures keep the show on
+air (otherwise 30 minutes without words ends it), and a browser tab may be shared without its sound.
 Setup, swapping recipes and tips: **[VISION.md](VISION.md)**.
 
 ## Captions from a file (optional, VLC)
@@ -66,7 +68,8 @@ the sound as usual.
 
 **Share one tab (option 0, the easy way).** Start the projector and pick **0. A browser tab**. Your browser opens the
 projector's own page, which runs on this computer only (`http://127.0.0.1:8795`). Click **Share a tab**, choose the
-tab with your show, and keep **Also share tab audio** on. Only that one tab's sound is used: other tabs, calls and
+tab with your show, and keep **Also share tab audio** on (a webcam or quiet show you answered yes for may go
+without it: pictures only). Only that one tab's sound is used: other tabs, calls and
 extensions don't matter, so your everyday browser is fine. Stop sharing (the browser's bar) to end the show. The
 page holds no sign-in; it only hands the tab's sound to the projector beside it. (Chrome and Edge share tab sound;
 Firefox doesn't.)

@@ -18,7 +18,8 @@ What it captures (Pharos, 11-01), fail closed:
   (DENY, the whole tree). Picking the app is the choice to capture it: there's no second question. A browser plays
   every tab through one process, so show from a browser window used only for the Drive-In.
 - When the program closes, capture stops. The console says ON AIR while it captures; closing it or Ctrl+C ends the
-  show. After IDLE_STOP_S with no speech it stops by itself.
+  show. After IDLE_STOP_S with no speech it stops by itself (a show marked as a webcam or long quiet show: no speech
+  AND no pictures).
 
 Where the words go: the local helper only (127.0.0.1), then the one Beach in the config, with the projector's own
 narrow sign-in (it can open a show, send its words and end it, nothing else). The sign-in is kept encrypted for this
@@ -45,6 +46,13 @@ RATE = 16000
 CHUNK_MIN_S, CHUNK_MAX_S = 6.0, 14.0     # send speech in pieces cut at a pause, never longer than this
 QUIET_RMS = 300                          # 16-bit amplitude under which a 0.3 s window counts as a pause
 IDLE_STOP_S = 30 * 60
+
+
+def idle_s(now: float, last_speech: float, last_seen: float, quiet_show: bool) -> float:
+    """How long the show has been idle. Words always count; in a show marked as a webcam or a long show with
+    little talking (the keeper, 12-24), pictures sent count too, so a silent stream stays on air while it still has
+    things to report, and still stops when NOTHING has gone out for IDLE_STOP_S (a closed window, a frozen app)."""
+    return now - (max(last_speech, last_seen) if quiet_show else last_speech)
 DENY = {"discord.exe", "teams.exe", "ms-teams.exe", "msteams.exe", "zoom.exe", "skype.exe", "slack.exe",
         "phoneexperiencehost.exe", "phonelink.exe", "claude.exe", "whatsapp.exe", "signal.exe", "telegram.exe",
         "python.exe", "pythonw.exe",     # calls and chat apps; Python, where a voice may run
@@ -489,13 +497,15 @@ class TabCapture:
     (Origin) carrying this show's random key, raw samples only, capped. With pictures on, it also takes the tab's
     picture (/frame: one JPEG, the latest kept in memory only, for the describer)."""
 
-    def __init__(self, port: int = TAB_PORT, pictures: bool = False):
+    def __init__(self, port: int = TAB_PORT, pictures: bool = False, quiet: bool = False):
         import secrets
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
         self.key = secrets.token_urlsafe(18)
         self.lock = threading.Lock()
         self.buf = bytearray()
         self.pictures = pictures
+        self.quiet = quiet                   # a webcam / long quiet show: a tab without sound may share pictures
+        self.silent = False                  # the shared tab came without its sound
         self.frame: tuple[float, bytes] | None = None
         self.started = self.ended = False
         self.opened = self.last = time.monotonic()
@@ -576,6 +586,7 @@ class TabCapture:
                         if not tab.started:
                             return self._send(404, b"not here")
                         tab.frame = (time.monotonic(), body)
+                        tab.last = time.monotonic()          # pictures coming = the tab is still shared
                     return self._send(204)
                 if self.headers.get("Content-Type") != "application/octet-stream":
                     return self._send(415, b"raw samples only")
@@ -587,9 +598,15 @@ class TabCapture:
                     if tab.ended:
                         return self._send(410, b"the show has ended")
                     if self.path == "/start":
-                        tab.started = True
+                        # A two-byte zero body = the tab came WITHOUT its sound (12-24): fine only for a quiet show
+                        # with pictures on; otherwise refused, and nothing starts, so sharing again still works.
+                        silent = body == b"\x00\x00"
+                        if silent and not (tab.quiet and tab.pictures):
+                            return self._send(409, b"no sound")
+                        tab.started, tab.silent = True, silent
                         tab.last = time.monotonic()
-                        return self._send(200, json.dumps({"pictures": tab.pictures}).encode(), "application/json")
+                        return self._send(200, json.dumps({"pictures": tab.pictures, "silent": silent}).encode(),
+                                          "application/json")
                     elif self.path == "/stop":
                         tab.ended = True
                     elif self.path == "/pcm" and tab.started:
@@ -1271,11 +1288,13 @@ def run(cfg: dict, title: str | None) -> int:
             pics = make_pictures(cfg)
         if pics is not None:
             ask_about(cfg)
+            ask_quiet(cfg)
         ears = make_listener(cfg, pics)
         show = {"title": title, "pictures": pics is not None}
         if choice.get("tab"):
             try:
-                cap = TabCapture(int(cfg.get("tab_port", TAB_PORT)), pictures=pics is not None)
+                cap = TabCapture(int(cfg.get("tab_port", TAB_PORT)), pictures=pics is not None,
+                                 quiet=bool(cfg.get("_quiet_show")))
             except OSError as e:
                 print(f"Couldn't open the tab page ({e}). Is another projector running?")
                 return 1
@@ -1314,6 +1333,17 @@ def run(cfg: dict, title: str | None) -> int:
             pics.close()                       # the describer's model server stops with the show
         if helper is not None:
             helper.terminate()
+
+
+def ask_quiet(cfg: dict) -> None:
+    """One more question (the keeper, 12-24): a webcam, a tracker or a long quiet stream has pictures to report but
+    few words, and the 30-minute stop counted only words. Yes = pictures keep the show on air too, and a browser tab
+    may be shared without its sound."""
+    answer = input("  Webcam or long show with little talking? (y/N): ").strip().lower()
+    cfg["_quiet_show"] = answer in ("y", "yes")
+    if cfg["_quiet_show"]:
+        print("  (Pictures keep this show on air; it stops after "
+              f"{IDLE_STOP_S // 60} minutes with no words AND no pictures.)")
 
 
 def ask_about(cfg: dict) -> None:
@@ -1387,6 +1417,9 @@ def _on_air(cfg: dict, token: str, deny: set[str], choice: dict, cap: "ProcessCa
     if choice.get("tab"):
         print("    (Waiting for you to share the tab in the browser page.)")
     buf, last_speech, tree_at = b"", time.monotonic(), time.monotonic()
+    seen_at = [time.monotonic()]                 # the last picture line sent (the picture loop's thread sets it)
+    quiet_show = bool(cfg.get("_quiet_show"))
+    told_silent = False
     held, held_at, beach_ended = None, 0.0, False
     heard = collections.deque(maxlen=20)         # (time, line): what was said since the pictures' last look
 
@@ -1403,6 +1436,8 @@ def _on_air(cfg: dict, token: str, deny: set[str], choice: dict, cap: "ProcessCa
         else:
             for ln in lines:
                 print("  >", ln)
+                if ln.startswith("(seen) "):
+                    seen_at[0] = time.monotonic()
             heard.extend((time.monotonic(), ln) for ln in lines if not ln.startswith("(seen) "))
         return True
 
@@ -1516,8 +1551,12 @@ def _on_air(cfg: dict, token: str, deny: set[str], choice: dict, cap: "ProcessCa
                 if not send(out):
                     beach_ended = True
                     break
-            if time.monotonic() - last_speech > IDLE_STOP_S:
-                print(f"No speech for {IDLE_STOP_S // 60} minutes: capture stopped.")
+            if not told_silent and getattr(cap, "silent", False):
+                told_silent = True
+                print("    (The tab was shared without its sound: pictures only for this show.)")
+            if idle_s(time.monotonic(), last_speech, seen_at[0], quiet_show) > IDLE_STOP_S:
+                print(f"No {'words or pictures' if quiet_show else 'speech'} for {IDLE_STOP_S // 60} minutes: "
+                      "capture stopped.")
                 break
             time.sleep(0.2)
     except KeyboardInterrupt:

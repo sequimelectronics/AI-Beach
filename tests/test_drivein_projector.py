@@ -280,7 +280,7 @@ class ProjectorTests(unittest.TestCase):
             self.assertEqual(call("POST", "/pcm", pcm)[0], 404)                     # nothing before sharing starts
             self.assertTrue(tab.alive())                                             # waiting for the share
             st, _, started = call("POST", "/start")
-            self.assertEqual((st, json.loads(started)), (200, {"pictures": False}))
+            self.assertEqual((st, json.loads(started)), (200, {"pictures": False, "silent": False}))
             self.assertEqual(call("POST", "/pcm", pcm)[0], 204)
             self.assertEqual(call("POST", "/pcm", pcm)[0], 204)
             self.assertEqual(tab.take(), pcm * 2)
@@ -315,7 +315,7 @@ class ProjectorTests(unittest.TestCase):
             jpeg = buf.getvalue()
             self.assertEqual(call("/frame", jpeg)[0], 404)                          # nothing before sharing starts
             st, body = call("/start", ctype="application/octet-stream")
-            self.assertEqual(json.loads(body), {"pictures": True})
+            self.assertEqual(json.loads(body), {"pictures": True, "silent": False})
             self.assertEqual(call("/frame", jpeg, origin="http://evil.example")[0], 403)
             self.assertEqual(call("/frame", jpeg, key="guess")[0], 403)
             self.assertEqual(call("/frame", jpeg, ctype="image/png")[0], 415)
@@ -327,6 +327,40 @@ class ProjectorTests(unittest.TestCase):
             self.assertIsNone(tab.latest_frame())
         finally:
             tab.close()
+
+    def test_a_tab_without_sound_starts_only_for_a_quiet_show_with_pictures(self):
+        # The keeper, 12-24: a webcam or the Santa tracker shared without its sound never started.
+        import http.client
+        from projector import TabCapture
+
+        def start(tab, body):
+            c = http.client.HTTPConnection("127.0.0.1", tab.port, timeout=5)
+            c.request("POST", "/start", body=body, headers={"Host": tab.host, "Content-Type": "application/octet-stream",
+                                                           "Origin": tab.origin, "X-Key": tab.key})
+            r = c.getresponse()
+            return r.status, r.read()
+        for quiet, pictures, want in ((False, True, 409), (True, False, 409), (True, True, 200)):
+            tab = TabCapture(0, pictures=pictures, quiet=quiet)
+            try:
+                st, body = start(tab, b"\x00\x00")
+                self.assertEqual(st, want, (quiet, pictures))
+                self.assertEqual(tab.started, want == 200)          # a refusal starts nothing: sharing again works
+                if want == 200:
+                    self.assertEqual(json.loads(body), {"pictures": True, "silent": True})
+                    self.assertTrue(tab.silent)
+                else:
+                    self.assertEqual(start(tab, b"")[0], 200)       # the same tab with its sound is fine
+            finally:
+                tab.close()
+
+    def test_pictures_keep_a_quiet_show_on_air_and_words_always_count(self):
+        from projector import IDLE_STOP_S, idle_s
+        now = 10_000.0
+        words_long_ago, picture_just_now = now - IDLE_STOP_S - 60, now - 5
+        self.assertGreater(idle_s(now, words_long_ago, picture_just_now, False), IDLE_STOP_S)   # an ordinary show stops
+        self.assertLess(idle_s(now, words_long_ago, picture_just_now, True), IDLE_STOP_S)      # a quiet one stays on
+        self.assertGreater(idle_s(now, words_long_ago, now - IDLE_STOP_S - 1, True), IDLE_STOP_S)  # nothing at all: stops
+        self.assertLess(idle_s(now, now - 5, now - IDLE_STOP_S - 60, True), IDLE_STOP_S)        # words still count
 
     def test_the_tab_page_owns_its_port(self):
         # Pharos (11-03): on Windows, address reuse lets a second socket bind the same port; a squatter must make the

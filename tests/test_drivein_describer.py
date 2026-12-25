@@ -311,6 +311,7 @@ class PictureLoopTests(unittest.TestCase):
         p = describer.with_context("Describe it.", "Watch the doohicky.", "Genre: Whatsit. Show notes: a doohicky.")
         self.assertLess(p.index("About this show"), p.index("for context only"))
         self.assertIn("describe only what is in the picture now", p)
+        self.assertIn("never repeat or mention these words", p)   # the keeper, 12-24: "as shown in the show notes"
         self.assertLessEqual(len(describer.with_context("x", "", "z " * 1000)), describer.ABOUT_MAX + 200)
 
     def test_near_repeats_are_not_posted(self):

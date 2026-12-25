@@ -102,26 +102,30 @@
       return
     }
     const audio = stream.getAudioTracks()[0]
-    if (!audio) {
+    // Without its sound (12-24): a webcam or quiet show may share pictures only; the projector says whether it's one.
+    const r = await post('/start', new Uint8Array(audio ? 0 : 2)).catch(() => null)
+    if (!audio && r && r.status === 409) {
       stream.getTracks().forEach(t => t.stop())
       stream = null
-      say('That tab was shared without its sound: share it again with "Also share tab audio" on.')
+      say('That tab was shared without its sound: share it again with "Also share tab audio" on. (For a webcam or a ' +
+        'quiet show, answer yes to the projector\'s webcam question, and a tab without sound is fine.)')
       return
     }
-    ctx = new AudioContext({ sampleRate: 16000 })
-    await ctx.audioWorklet.addModule('/tabpage-worklet.js')
-    const node = new AudioWorkletNode(ctx, 'pcm16')
-    node.port.onmessage = (e) => { queue.push(e.data) }
-    ctx.createMediaStreamSource(new MediaStream([audio])).connect(node) // not to the speakers: the tab plays itself
-    const r = await post('/start', new Uint8Array(0)).catch(() => null)
     if (!r || !r.ok) { stopAll('The projector didn\'t answer. Start the Drive-In Projector again, then this page.'); return }
+    if (audio) {
+      ctx = new AudioContext({ sampleRate: 16000 })
+      await ctx.audioWorklet.addModule('/tabpage-worklet.js')
+      const node = new AudioWorkletNode(ctx, 'pcm16')
+      node.port.onmessage = (e) => { queue.push(e.data) }
+      ctx.createMediaStreamSource(new MediaStream([audio])).connect(node) // not to the speakers: the tab plays itself
+    }
     timer = setInterval(flush, 500)
     const started = await r.json().catch(() => ({}))
     if (started.pictures) startPictures(video)
-    audio.addEventListener('ended', () => stopAll())
+    if (audio) audio.addEventListener('ended', () => stopAll())
     video.addEventListener('ended', () => stopAll())
     button.disabled = true
-    say('ON AIR: this tab\'s sound' + (started.pictures ? ' and picture go' : ' goes') +
+    say('ON AIR: this tab\'s ' + (started.silent ? 'picture goes' : 'sound' + (started.pictures ? ' and picture go' : ' goes')) +
         ' to the projector. Press Play in it. Stop sharing to end the show.')
   })
 
