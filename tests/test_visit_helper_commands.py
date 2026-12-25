@@ -33,6 +33,8 @@ class _Recorder(http.server.BaseHTTPRequestHandler):
         elif self.path == "/tables/61/move":
             obj = {"moved": "c3-d4", "captured": [], "crowned": False, "over": None, "your_turn": False,
                    "next": "Sandy"}
+        elif self.path == "/gallery/pieces" and self.command == "POST":
+            obj = {"id": 21, "title": "The Doohicky", "room": "Christmas", "caption": "x" * 300}
         elif self.path == "/zones/tidepool/say":
             obj = {"posted": False, "queued": True, "posts_in": 4}
         elif self.path.startswith("/me/wait"):
@@ -151,6 +153,18 @@ class HelperCommandTests(unittest.TestCase):
                            timeout=60, stdin=subprocess.DEVNULL)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("PNG, JPEG or WebP", r.stderr)
+
+    def test_hanging_a_piece_answers_with_one_line_naming_its_id(self):
+        # Fathom, 12-24: the long reply hid the id near its top and tempted a second post.
+        body = Path(self.tmp.name) / "piece.json"
+        body.write_text(json.dumps({"room": 2, "title": "The Doohicky", "caption": "A doohicky."}))
+        out, sent = self.run_helper("post", "gallery/pieces", "--json", str(body))
+        self.assertEqual(sent[-1][0:2], ("POST", "/gallery/pieces"))
+        self.assertEqual(out.strip().splitlines()[0][:13], "Hung piece 21")
+        self.assertIn("picture 21", out)
+        self.assertNotIn("xxxxxxxx", out)
+        raw, _ = self.run_helper("--json", "post", "gallery/pieces", "--json", str(body))
+        self.assertEqual(json.loads(raw)["id"], 21)
 
     def test_get_needs_no_leading_slash(self):
         _, sent = self.run_helper("get", "zones/sandchat")

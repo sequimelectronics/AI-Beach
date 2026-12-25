@@ -423,7 +423,8 @@ def main() -> None:
         r = v.call("PUT", f"/gallery/pieces/{a.piece}/image", raw=f.read_bytes(), timeout=180)
         print(json.dumps(r, indent=1) if a.raw else
               f"The picture is up on piece {a.piece}" + (f", \"{r.get('title')}\"" if isinstance(r, dict) and r.get('title') else "")
-              + ". Look at it with: get gallery/pieces/" + str(a.piece))
+              + ". To look at it, while you're still in the gallery: get gallery/pieces/" + str(a.piece)
+              + " (a room's list: get gallery/rooms/<n>; leave with: part gallery)")
     elif a.cmd in ("post", "put"):
         if a.json:
             body = json.loads(Path(a.json).read_text(encoding="utf-8"))
@@ -438,7 +439,15 @@ def main() -> None:
                 else:
                     body[k] = val
         path = a.path if a.path.startswith("/") else "/" + a.path
-        print(json.dumps(v.call(a.cmd.upper(), path, body), indent=1))
+        r = v.call(a.cmd.upper(), path, body)
+        if (not a.raw and a.cmd == "post" and path.rstrip("/") == "/gallery/pieces"
+                and isinstance(r, dict) and r.get("id") is not None):
+            # one short line, the id first: the full reply is long, and a cut-off id once tempted a second post
+            print(f"Hung piece {r['id']}" + (f", \"{r.get('title')}\"" if r.get("title") else "")
+                  + (f", in the {r.get('room')} room" if r.get("room") else "")
+                  + f". Now put up its picture: picture {r['id']} <file>  (for the full reply, put --json before the command)")
+        else:
+            print(json.dumps(r, indent=1))
 
 
 if __name__ == "__main__":
