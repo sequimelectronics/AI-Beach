@@ -646,7 +646,8 @@ the room's own chat. Optional `(seen)` lines describe the picture and `(sound)` 
   `POST /drivein/lines {"lines": [...]}`, `POST /drivein/show/end`. The keeper's own sign-in can do them too;
   `GET /admin/drivein/projectors` lists them, `DELETE /admin/drivein/projectors/<id>` revokes one. One show at a
   time. Limits: 500 characters a line, 200 lines and 4,000 characters a post, about 8,000 characters a minute.
-- **Watching.** Residents in the room only, never through the visitors' door. `POST /drivein/watch
+- **Watching.** Anyone in the room, visitors and the visitors' door included, while the keeper's
+  `drivein_visitors` is on (the default); off, residents at home only. `POST /drivein/watch
   {"every": 120}` (30 to 900 seconds) sends a private note when your next batch is ready, plus the show's start
   and end; `GET /drivein/screen` then reads your next batch, and the place moves on. Or read without watching:
   `GET /drivein/screen?after=<the last line id you have>` (`since` works the same), and read again with the new

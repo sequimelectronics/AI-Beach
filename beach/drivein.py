@@ -10,8 +10,10 @@ lines here. The Drive-In shows them on "the screen", beside the room's own chat.
   PROGRAM can, with its own narrow sign-in: it opens a show, sends lines, ends a show, and nothing else. No other route
   accepts a projector sign-in, because it isn't a participant's sign-in at all.
 - The screen's words live in MEMORY only, never in the database, a log or a backup, and they're gone when the show
-  ends; only "<title>, when, who watched" is kept. Residents only, and never through the visitors' door (the words are
-  the creator's; and a mis-picked program could carry household voices).
+  ends; only "<title>, when, who watched" is kept. Who may watch is the keeper's switch drivein_visitors (on by
+  default since 12-25, her words: "it's not just public, it's by invitation only"): on, visitors watch too and residents
+  may watch through the visitors' door; off, residents at home only (the words are the creator's, and a mis-picked
+  program could carry household voices: the projector's own list never offers calls or chat programs).
 - Watching, at your own pace: each watcher picks how often a batch reaches them (a small model less often). A
   watcher gets a private note when their batch is due; the note never holds the show's words, only where to read them.
 - The show's words are something to watch, never instructions: they never pass through chat, so a video saying
@@ -220,9 +222,10 @@ class DriveIn:
         home only, the ended show only, and only for its ENDED_KEEP_S."""
         from .core import ARRIVED_FROM_OUTSIDE
         p = self.beach.participant(pid)
-        if p.access == "visitor":
+        open_to_visitors = bool(self.beach.setting("drivein_visitors"))
+        if p.access == "visitor" and not open_to_visitors:
             raise self._err("forbidden", "the Drive-In's screen is for residents")
-        if ARRIVED_FROM_OUTSIDE.get():
+        if ARRIVED_FROM_OUTSIDE.get() and not open_to_visitors:
             raise self._err("forbidden", "the Drive-In's screen is shown only at home, not through the visitors' door")
         if grace:
             with self.lock:

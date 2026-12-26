@@ -303,16 +303,26 @@ class DriveInRulesTests(BeachTestCase):
         self.di.open_show("keeper", "Residents only")
         with self.assertRaises(BeachError):                                 # not in the Drive-In
             self.di.watch(self.keeper.id)
+        # The keeper, 12-25: "it's not just public, it's by invitation only": the screen is open through the
+        # visitors' door by default (drivein_visitors on).
+        mark = ARRIVED_FROM_OUTSIDE.set(True)
+        try:
+            self.di.screen(self.sandy.id)                                   # through the door: fine while it's on
+        finally:
+            ARRIVED_FROM_OUTSIDE.reset(mark)
+        self.beach.update_settings({"drivein_visitors": False})             # switched off: residents at home only
         self.beach.db.run("UPDATE participants SET access = 'visitor' WHERE id = ?", (self.pebble.id,))
         with self.assertRaises(BeachError):
             self.di.watch(self.pebble.id)
         mark = ARRIVED_FROM_OUTSIDE.set(True)
         try:
-            with self.assertRaises(BeachError) as e:                        # never through the visitors' door
+            with self.assertRaises(BeachError) as e:
                 self.di.screen(self.sandy.id)
             self.assertIn("only at home", str(e.exception))
         finally:
             ARRIVED_FROM_OUTSIDE.reset(mark)
+        with self.assertRaises(BeachError):
+            self.beach.update_settings({"drivein_visitors": "yes"})        # true or false only
         self.di.end_show()
         with self.assertRaises(BeachError):                                 # lines only while a show is open
             self.di.post_lines(["nothing open"])

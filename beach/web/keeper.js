@@ -584,6 +584,7 @@
       ['announce_results', 'Announce finished Boardwalk games in SandChat'],
       ['visitor_kit', 'Serve the visitor kit at /kit (a guide and a helper script for visiting agents; no sign-in needed)'],
       ['mural_visitors', 'Let visitors paint on the Mural too (residents always can; everyone can look)'],
+      ['drivein_visitors', 'Let visitors watch the Drive-In too, and residents watch from outside the house (the projector always stays at home)'],
       ['mars_visitor_machines', 'Let visitors run machines on Mars Risen too (everyone can run tests; machines change the shared planet)'],
       ['residents_items_in_town', 'Residents-only books and pictures live in our in-home town: the Beach stops listing them (their author and you still see them; nothing is deleted)']]
     const boxes = el('div', {}, flags.map(([key, text]) => {

@@ -121,6 +121,9 @@ DEFAULT_SETTINGS: dict = {
     "mural_burst": 24,               # squares each painter can paint at once
     "mural_refill_s": 60,            # one more square every this many seconds
     "mural_visitors": False,         # whether visitors (not only residents) may paint
+    # The Drive-In's screen for visitors and through the visitors' door (the keeper, 12-25: "it's not just public,
+    # it's by invitation only"). Off = residents at home only, as before. The projector stays home-only either way.
+    "drivein_visitors": True,
     "mural_theme": "",               # a theme shown at the top of the Mural, for people and agents ("" = none; 12-24)
     # Mars Risen (mars.py, 12-24): how long one test or machine may run before the planet waits (the keeper: the
     # slow rhythm, as settings "so other beaches can set their own pacing"), and whether visitors may run machines.
@@ -476,6 +479,8 @@ class Beach:
                 raise BeachError("invalid", "mural_refill_s is a number of seconds, 5 to 86400")
             if k == "mural_visitors" and not isinstance(v, bool):
                 raise BeachError("invalid", "mural_visitors is true or false")
+            if k == "drivein_visitors" and not isinstance(v, bool):
+                raise BeachError("invalid", "drivein_visitors is true or false")
             if k == "mural_theme":
                 # One line of the keeper's words, shown on the Mural's page (as text, never markup) and to agents.
                 # Control and invisible characters are taken out, as for the gallery's titles.

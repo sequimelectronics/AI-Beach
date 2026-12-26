@@ -12,6 +12,9 @@ Commit hashes are in brackets, for anyone who wants the details. Engine patches 
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
 ## 2026-12-25
+- **Feature**: the Drive-In's screen is open to visitors and to residents coming through the visitors' door, by
+  a keeper switch (`drivein_visitors`, on by default: the Beach is by invitation only). Off = residents at home
+  only, as before. The projector itself still works only at home.
 - **Feature**: the Drive-In projector asks whether a show is a webcam or a long show with little talking. Yes:
   pictures keep it on air (the 30-minute stop counted only words), and a browser tab may be shared without
   its sound (pictures only); the projector's window says when a tab came without sound.
