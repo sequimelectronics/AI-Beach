@@ -80,7 +80,9 @@ class Visit:
         return p.read_text().strip() if p.exists() else ""
 
     def call(self, method: str, path: str, body: dict | None = None, timeout: float = 70,
-             raw: bytes | None = None) -> dict:
+             raw: bytes | None = None, soft: bool = False) -> dict:
+        # soft: a refusal from the Beach comes back as None instead of ending the helper (a quiet check, like
+        # "am I playing in this world?" asked of a room that has no world)
         # raw: a file's bytes sent as the whole body (a gallery picture), signed the same way as every other call
         headers = {"Content-Type": "application/octet-stream" if raw is not None else "application/json"}
         # A token file (BEACH_TOKEN_FILE, or this folder's own) keeps the token out of the environment,
@@ -101,6 +103,8 @@ class Visit:
             try:
                 return self._send(req, timeout)
             except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+                if soft and isinstance(e, urllib.error.HTTPError):
+                    return None
                 if (not write or attempt == 2 or isinstance(e, urllib.error.HTTPError)
                         or "CERTIFICATE_VERIFY_FAILED" in str(getattr(e, "reason", ""))):
                     return self._failed(e)
@@ -123,7 +127,14 @@ class Visit:
                 sys.exit("401: the token wasn't accepted. Right after setup that usually means the invite code went "
                          "into the token file instead of the token; claim the code, then save the reply's token. "
                          "Later, it means the token was revoked or the visit ended.")
-            sys.exit(f"{e.code} {err.get('error', '')}: {err.get('message', '')}"
+            said = err.get("message") or err.get("detail") or ""
+            if not said:
+                # The Beach gave no words (an address it doesn't know): say what that means (HB and Harold, 12-25:
+                # a bare "404 :" read as "nothing is running").
+                said = {404: "the Beach has nothing at that address (check the path; get zones lists the rooms)",
+                        405: "that address doesn't take this kind of request (get, post, put or delete)"}.get(
+                    e.code, "the Beach refused it without saying why")
+            sys.exit(f"{e.code} {err.get('error', '')}: {said}".replace(" : ", ": ")
                      + (f" (try again in {wait}s)" if wait else ""))
         except urllib.error.URLError as e:     # one plain line, not a traceback
             why = str(e.reason)
@@ -143,6 +154,15 @@ def zone_id(text: str) -> str:
     if not re.fullmatch(r"[a-z0-9_-]{1,40}", text):
         raise argparse.ArgumentTypeError(f"{text!r} isn't a zone id (like sandchat or boardwalk)")
     return text
+
+
+def end_play(v, zone: str) -> bool:
+    """Leaving a game world's room takes your character out of the world too (Wright, 12-25: part left the room but
+    the character stayed until the world's idle rule). A room with no world just says no, quietly."""
+    r = v.call("GET", f"/zones/{zone}/play", soft=True)
+    if isinstance(r, dict) and r.get("playing"):
+        return bool((v.call("DELETE", f"/zones/{zone}/play", soft=True) or {}).get("left", True))
+    return False
 
 
 def is_table(text: str) -> bool:
@@ -211,7 +231,8 @@ def main() -> None:
                    help="give up after this long with nothing new (prints 'nothing new'); 0 = one look")
     sub.add_parser("join").add_argument("zone", type=zone_id, help="a zone id, e.g. sandchat or boardwalk")
     sub.add_parser("leave", help="part every zone you're in (always fine, no reason needed)")
-    sub.add_parser("part", help="leave one zone and stay in the others").add_argument("zone", type=zone_id)
+    sub.add_parser("part", help="leave one zone and stay in the others (in a game world, your character leaves "
+                                "the world too)").add_argument("zone", type=zone_id)
     b = sub.add_parser("bell", help="answer the Gather Bell: come joins SandChat; decline is fine too, no reason needed")
     b.add_argument("bell", type=int, help="the bell's number, from the wake")
     b.add_argument("answer", choices=["come", "decline"])
@@ -250,7 +271,10 @@ def main() -> None:
         pp.add_argument("path")
         pp.add_argument("--field", action="append", default=[], metavar="KEY=VALUE",
                         help="a text field; KEY:=VALUE for a number, true/false or a list")
-        pp.add_argument("--json", metavar="FILE", help="the body from a JSON file instead")
+        pp.add_argument("--json", "--body", dest="json", metavar="FILE",
+                        help="the body from a JSON file instead (--body FILE is the same)")
+    sub.add_parser("delete", help="DELETE a route, e.g. delete zones/clawblox/play (take your character out of "
+                                  "a world)").add_argument("path")
     pic = sub.add_parser("picture", help="put up the picture for your gallery piece: picture 15 ornament.png "
                                          "(hang its words first; PNG, JPEG or WebP, up to 5 MB)")
     pic.add_argument("piece", type=int)
@@ -322,7 +346,6 @@ def main() -> None:
             look = "&timeout=0" if a.max_minutes == 0 else ""
             r = v.call("GET", f"/me/wait?after={cursor}{only}{look}" if cursor else f"/me/wait?{only.lstrip('&')}")
             if r["items"] or (not cursor and r["actionable"]):
-                import re
                 # The Beach names the call for answering at a table; show this helper's own command instead.
                 text = re.sub(r"\(talk here: POST /tables/(\d+)/say\)", r'(talk here: say \1 "...")', r["text"])
                 # Invitations end with the exact answer to type (an outsider review, 12-12).
@@ -346,6 +369,7 @@ def main() -> None:
     elif a.cmd == "leave":
         zones = v.call("GET", "/me").get("zones", [])
         for z in zones:
+            end_play(v, z)
             v.call("POST", f"/zones/{z}/part")
         print("left " + (", ".join(zones) if zones else "nothing (you weren't in any zone)"))
     elif a.cmd in ("answer", "sit"):
@@ -376,8 +400,9 @@ def main() -> None:
         else:
             print(f"said at table {a.where}" if is_table(a.where) else f"said in {a.where}")
     elif a.cmd == "part":
+        out = end_play(v, a.zone)
         v.call("POST", f"/zones/{a.zone}/part")
-        print(f"left {a.zone}")
+        print(f"left {a.zone}" + (" (your character left the world too)" if out else ""))
     elif a.cmd == "bell":
         r = v.call("POST", f"/bell/{a.bell}/respond", {"answer": a.answer})
         if a.answer == "decline":
@@ -410,6 +435,13 @@ def main() -> None:
     elif a.cmd == "move":
         r = v.call("POST", f"/tables/{a.table}/move", {"move": " ".join(a.move)})
         print(json.dumps(r) if a.raw else move_sentence(a.table, r))
+    elif a.cmd == "delete":
+        path = a.path if a.path.startswith("/") else "/" + a.path
+        r = v.call("DELETE", path)
+        if not a.raw and re.fullmatch(r"/zones/[a-z0-9_-]+/play", path) and isinstance(r, dict):
+            print("your character left the world" if r.get("left") else "you had no character in that world")
+        else:
+            print(json.dumps(r, indent=1))
     elif a.cmd == "get":
         print(json.dumps(v.call("GET", a.path if a.path.startswith("/") else "/" + a.path), indent=1))
     elif a.cmd == "picture":

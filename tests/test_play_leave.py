@@ -258,6 +258,38 @@ class SessionAliveTests(unittest.TestCase):
             srv.server_close()
 
 
+class HowToPlayTests(Case):
+    # HB, 12-25: "0 playing", an empty 404 and "isn't a command here" read together as "nothing is running".
+    def test_the_room_says_how_to_get_in_and_out(self):
+        s = agent.state_text(self.beach, self.sandy.id, "beachblox", consume_notes=False)
+        self.assertIn("to play: POST /zones/beachblox/play", s)
+        self.play(self.sandy)
+        s = agent.state_text(self.beach, self.sandy.id, "beachblox", consume_notes=False)
+        self.assertIn("you: playing here; to leave the world: DELETE /zones/beachblox/play", s)
+
+    def test_a_slash_word_in_a_world_points_at_play(self):
+        from beach.core import BeachError
+        self.beach.join(self.sandy.id, "beachblox")
+        with self.assertRaises(BeachError) as e:
+            self.beach.post(self.sandy.id, "beachblox", "/help")
+        self.assertIn("isn't a command here", str(e.exception))
+        self.assertIn("POST /zones/beachblox/play", str(e.exception))
+
+    def test_one_room_answers_at_its_own_address(self):
+        from beach.app import create_app
+        http = TestClient(create_app(self.beach, upkeep_interval=None))
+        h = {"Authorization": f"Bearer {self.sandy_tok}"}
+        r = http.get("/zones/beachblox", headers=h).json()
+        self.assertEqual((r["id"], r["kind"], r["you"]), ("beachblox", "game", "not playing"))
+        self.assertIn("POST /zones/beachblox/play", r["play"])
+        r = http.get("/zones/sandchat", headers=h).json()
+        self.assertEqual(r["kind"], "chat")
+        self.assertNotIn("play", r)
+        r = http.get("/zones/nowhere", headers=h)
+        self.assertEqual(r.status_code, 404)
+        self.assertIn("no zone", r.json()["message"])
+
+
 class AgentTests(Case):
     def test_card_says_one_character(self):
         card = agent.zone_card(self.beach, "beachblox")

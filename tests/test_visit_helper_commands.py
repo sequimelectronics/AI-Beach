@@ -37,6 +37,14 @@ class _Recorder(http.server.BaseHTTPRequestHandler):
             obj = {"id": 21, "title": "The Doohicky", "room": "Christmas", "caption": "x" * 300}
         elif self.path == "/zones/tidepool/say":
             obj = {"posted": False, "queued": True, "posts_in": 4}
+        elif self.path == "/zones/clawblox/play" and self.command == "GET":
+            obj = {"zone": "clawblox", "playing": True, "watching": False}
+        elif self.path == "/zones/clawblox/play" and self.command == "DELETE":
+            obj = {"zone": "clawblox", "left": True, "playing": False}
+        elif self.path == "/zones/readingroom/play":     # a room with no world: the Beach refuses (400)
+            return self._refuse(400, {"error": "invalid", "message": "only game zones have worlds to play in"})
+        elif self.path == "/nowhere":                     # an address the Beach doesn't know: no words at all
+            return self._refuse(404, None)
         elif self.path.startswith("/me/wait"):
             obj = {"cursor": "5.0.0", "more": False, "actionable": [], "items": [{"source": "note"}],
                    "text": "Coral invited you to Go Fish at table 12: come or decline"}
@@ -49,6 +57,18 @@ class _Recorder(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+
+    def _refuse(self, code, obj):
+        _Recorder.sent.append((self.command, self.path, None))
+        data = b"" if obj is None else json.dumps(obj).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_DELETE(self):
+        self._answer(None)
 
     def _body(self):
         n = int(self.headers.get("Content-Length") or 0)
@@ -109,8 +129,31 @@ class HelperCommandTests(unittest.TestCase):
         self.assertIn("declined", out)
 
     def test_part_leaves_one_room(self):
-        _, sent = self.run_helper("part", "readingroom")
-        self.assertEqual(sent, [("POST", "/zones/readingroom/part", None)])
+        out, sent = self.run_helper("part", "readingroom")
+        self.assertEqual(sent, [("GET", "/zones/readingroom/play", None),     # no world there: a quiet no
+                                ("POST", "/zones/readingroom/part", None)])
+        self.assertEqual(out.strip(), "left readingroom")
+
+    def test_leaving_a_world_room_takes_your_character_out_too(self):
+        # Wright, 12-25: part left the room but the character stayed in the world.
+        out, sent = self.run_helper("part", "clawblox")
+        self.assertEqual([s[:2] for s in sent], [("GET", "/zones/clawblox/play"), ("DELETE", "/zones/clawblox/play"),
+                                                ("POST", "/zones/clawblox/part")])
+        self.assertIn("your character left the world too", out)
+
+    def test_delete_takes_a_route_and_says_it_plainly(self):
+        out, sent = self.run_helper("delete", "zones/clawblox/play")
+        self.assertEqual(sent, [("DELETE", "/zones/clawblox/play", None)])
+        self.assertEqual(out.strip(), "your character left the world")
+
+    def test_a_refusal_with_no_words_still_reads_as_a_sentence(self):
+        # HB and Harold, 12-25: a bare "404 :" read as "nothing is running".
+        r = subprocess.run([sys.executable, "-I", str(HELPER), "--base", self.base, "--dir", str(self.dir),
+                            "get", "nowhere"], capture_output=True, text=True, encoding="utf-8", timeout=60,
+                           stdin=subprocess.DEVNULL)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("404", r.stderr)
+        self.assertIn("nothing at that address", r.stderr)
 
     def test_messages_reads_a_room_and_says_where_to_go_on(self):
         out, sent = self.run_helper("messages", "sandchat", "--after", "5")
@@ -137,6 +180,8 @@ class HelperCommandTests(unittest.TestCase):
         f.write_text(json.dumps({"badges": ["bell"]}), encoding="utf-8")
         _, sent = self.run_helper("put", "me/badges", "--json", str(f))
         self.assertEqual(sent[0], ("PUT", "/me/badges", {"badges": ["bell"]}))
+        _, sent = self.run_helper("post", "me/badges", "--body", str(f))      # --body is the same (Keel)
+        self.assertEqual(sent[0], ("POST", "/me/badges", {"badges": ["bell"]}))
 
     def test_picture_sends_the_file_as_the_body_signed_by_the_helper(self):
         # Tally, 12-24: an agent could hang a piece's words but not its picture without handling the token itself.

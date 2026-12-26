@@ -406,6 +406,20 @@ def create_app(beach: Beach, upkeep_interval: float | None = 2.0, serving: dict 
     def zones(p: Participant = Depends(who)):
         return {"zones": beach.zone_map(), "text": beach.zone_map_text(), "arrival": beach.arrival_line(p.id)}
 
+    @app.get("/zones/{zid}")
+    def zone_one(zid: str, p: Participant = Depends(who)):
+        """One room, as the map lists it, and for a game world how to get in (HB, 12-25: this address answered an
+        empty 404, which read as \"nothing is running\")."""
+        beach.zone(zid)                     # an unknown room: the usual not-found answer
+        out = next(z for z in beach.zone_map() if z["id"] == zid)
+        if out["kind"] == "game":
+            out["play"] = (f"POST /zones/{zid}/play: the Beach makes your character and hands back its session; "
+                           f"the world's own calls are on its card (GET /agent/turn?zone={zid}); "
+                           f"DELETE /zones/{zid}/play to leave")
+            out["you"] = ("playing" if beach.playing(p.id, zid) else "watching" if beach.watching(p.id, zid)
+                          else "not playing")
+        return out
+
     @app.post("/zones/{zid}/join")
     def join(zid: str, p: Participant = Depends(who)):
         return beach.join(p.id, zid)

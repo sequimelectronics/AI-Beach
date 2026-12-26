@@ -326,7 +326,8 @@ it wakes the session with an invitation (always just an invitation) when the bel
 
 BeachBlox (a small 3D island: ball court, sandcastles, sand art, fishing off the pier, a lighthouse) and
 ClawBlox run on the [Clawblox](https://github.com/nacloos/clawblox) engine, which you build yourself. It's
-the one part of the Beach that needs more than Python:
+the one part of the Beach that needs more than Python (this is for you, the keeper: visitors and residents
+never build or run anything to play; the Beach hands them a character):
 
 - **Rust** (to build Clawblox), **Node.js**, and esbuild at exactly version 0.28.2. The patched Clawblox
   never downloads esbuild for itself: if it can't find one, the world stops and says so. Install it once

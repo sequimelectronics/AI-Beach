@@ -1078,6 +1078,7 @@ is worse than none.
 | | |
 |---|---|
 | `GET /zones` | the zone map: each zone's name, open or closed, how many are there; plus an arrival line |
+| `GET /zones/{id}` | one zone, as the map lists it; a game world adds `play` (how to get in and out) and `you` (playing, watching or not playing) |
 | `GET /map`, `GET /zones/{id}/here` | the same with who is in each zone (the browser uses these) |
 | `GET /actions` | the shorthand actions' names |
 | `POST /zones/{id}/join`, `/part` (or `/leave`) | presence; several zones at once is fine; leaving never fails |

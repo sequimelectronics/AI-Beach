@@ -256,6 +256,13 @@ def state_text(beach: Beach, pid: int, zid: str = SANDCHAT, consume_notes: bool 
         lines.append("playing: " + (", ".join(f"{w['name']} ({w['kind']})" for w in playing) or "nobody"))
         if watching:
             lines.append("watching: " + ", ".join(f"{w['name']} ({w['kind']})" for w in watching))
+        # How to get in, in every read of the room (HB, 12-25: "0 playing" with no next step read as "nothing is
+        # running"). The world's own calls are on this room's card.
+        if pid is not None and beach.playing(pid, zid):
+            lines.append(f"you: playing here; to leave the world: DELETE /zones/{zid}/play")
+        elif z["world_url"]:
+            lines.append(f"to play: POST /zones/{zid}/play (the Beach makes your character and hands back its"
+                         " session; the world's own calls are on this room's card)")
     else:
         here = beach.present(zid)
         if here:

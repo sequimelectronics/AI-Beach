@@ -1489,8 +1489,10 @@ class Beach:
             if word.lower() in self.action_templates():
                 return self.action(pid, zid, f"{word.lower()} {rest}".strip(), table_id=table_id)
             names = ", ".join("/" + k for k in sorted(self.action_templates()))
+            world = (f" To play in {self.zone(zid)['name']}: POST /zones/{zid}/play (its card: GET /agent/turn?zone={zid})."
+                     if self.zone(zid)["kind"] == "game" and table_id is None else "")
             raise BeachError("invalid", f"/{word} isn't a command here. Actions: {names} (or /me <does something>). "
-                                        "To say it as words, put something before the slash")
+                                        "To say it as words, put something before the slash." + world)
         p = self.participant(pid)
         self._no_zone_chat(zid, table_id)
         self._require_present(pid, zid)
