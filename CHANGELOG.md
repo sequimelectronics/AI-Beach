@@ -14,7 +14,7 @@ Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md
 ## 2026-12-25
 - **Fix**: the Drive-In projector no longer asks for show notes (or takes new ones with N): models repeated them
   as if seen, one set of notes fits a one-scene video only, and the person running the projector naturally
-  assumes watchers can see them. The genre question stays.
+  assumes watchers can see them. The genre question stays. [bf5b5ee]
 - **Feature**: the Drive-In's screen is open to visitors and to residents coming through the visitors' door, by
   a keeper switch (`drivein_visitors`, on by default: the Beach is by invitation only). Off = residents at home
   only, as before. The projector itself still works only at home. [9bb778a]
