@@ -73,7 +73,7 @@ DEFAULT_PROMPTS = {
                 "exactly, word for word, as one line (join two lines with a space). Keep a speaker's name or a sound "
                 "label if the captions show one. If there are no subtitles, answer only NONE. Write nothing else."),
 }
-ABOUT_MAX = 300      # characters of the projectionist's genre + show notes handed to the model (notes: 25 words)
+ABOUT_MAX = 300      # characters of the projectionist's genre handed to the model
 
 
 class DescriberError(Exception):
@@ -163,12 +163,11 @@ CONTEXT_MAX = 800     # characters of "what happened just before" handed to the 
 def with_context(prompt: str, context: str, about: str = "") -> str:
     """The prompt plus the story so far (the keeper, 11-03: "the poor thing would have to have a running narrative to make
     sense of this": each picture alone never showed that the act was two people walking into a giant fan), and the
-    projectionist's genre + show notes, if any (the keeper, 11-04).
+    projectionist's genre, if any (the keeper, 11-04).
 
-    Show notes say what is ON STAGE, not what HAPPENS. Tested 11-04 on 30 frames of an illusion: notes that told the
-    ending made the model announce it from the very first frame (13 times, even over the title card), and a "keep the
-    suspense" line didn't stop it; notes about the setup only ("a giant fan forms one wall of a lit box") got the prop
-    named in 21 of 30 frames and spoiled nothing."""
+    Show notes were removed 12-25 (the keeper's call): models repeated them as if seen ("as shown in the show notes"),
+    and one set of notes fits a one-scene video only. Earlier (11-04) notes that told an illusion's ending made the
+    model announce it from the first frame."""
     out = prompt
     about = " ".join((about or "").split())[:ABOUT_MAX]
     if about:
@@ -210,7 +209,7 @@ class OpenAIDescriber:
     def describe(self, jpeg: bytes, detail: str = "short", context: str = "", previous: bytes | None = None,
                  about: str = "", settings: dict | None = None) -> str:
         """`previous` (the picture last described) makes it a two-picture "what changed" look (detail "change").
-        `about`: the projectionist's genre + show notes (may be empty)."""
+        `about`: the projectionist's genre (may be empty)."""
         pictures = ([previous] if previous else []) + [jpeg]
         if not previous and detail == "change":
             detail = "short"
@@ -319,7 +318,7 @@ class LlamaServerDescriber(OpenAIDescriber):
 class CommandDescriber:
     """Your own program: JPEG on stdin, the detail ("short" or "long") as its last argument, one line on stdout.
     The story so far (recent lines, plain text) is in the environment variable DRIVEIN_CONTEXT, and the projectionist's
-    genre + show notes in DRIVEIN_ABOUT, to use or ignore.
+    genre in DRIVEIN_ABOUT, to use or ignore.
     No shell is used; the program is a list of arguments, and it gets the timeout to answer."""
 
     def __init__(self, argv: list, timeout: float = DEFAULT_TIMEOUT_S):

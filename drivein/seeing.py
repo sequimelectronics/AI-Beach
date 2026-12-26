@@ -32,7 +32,6 @@ PACE_NAMES = {1: "calm", 2: "relaxed", 3: "normal", 4: "busy", 5: "max"}
 DEFAULT_PACE = 3
 POLL_S = 1                  # how often the picture is checked (a thumbnail compare; the model isn't asked)
 GIVE_UP_AFTER = 5           # describer failures in a row before pictures stop for this show (words carry on)
-NOTES_WORDS = 25            # the projectionist's show notes: 25 words at most (the keeper, 11-04)
 
 # A line that says nearly the same as the last one isn't posted (a still stretch gave six "the man holds the white
 # chicken" lines in a row; Harold's notes from a review stream: one promo line six times). Compared on content words,
@@ -64,11 +63,6 @@ def similar(a: str, b: str) -> bool:
     if not sa or not sb:
         return a.strip(" .").lower() == b.strip(" .").lower()
     return len(sa & sb) / len(sa | sb) >= REPEAT_SIMILAR
-
-
-def clip_notes(text: str) -> str:
-    """The projectionist's show notes, at most NOTES_WORDS words, on one line."""
-    return " ".join(str(text or "").split()[:NOTES_WORDS])
 
 
 # Scene marks (12-06; asked for by two watchers after an episode where two lines from different scenes ran together and a
@@ -201,7 +195,7 @@ class CaptionLoop(threading.Thread):
 
 class PictureLoop(threading.Thread):
     def __init__(self, grab, describer, send, wants=None, allowed_words=(), pace=DEFAULT_PACE, poll=POLL_S,
-                 say=print, clock=time.monotonic, sleep=None, heard=None, story=True, genre="", notes="",
+                 say=print, clock=time.monotonic, sleep=None, heard=None, story=True, genre="",
                  scenes=None, on_scene=None):
         super().__init__(name="drivein-pictures", daemon=True)
         # Scene marks: a SceneWatch (or None, the default: off) and what to do with each cut it reports.
@@ -226,21 +220,11 @@ class PictureLoop(threading.Thread):
         self.failures = 0
         self.posted = 0
         self.last_texts: list[str] = []      # the last lines posted (to drop near-repeats)
-        # The projectionist's optional genre and show notes (the keeper, 11-04): what is ON STAGE, not what happens.
+        # The projectionist's optional genre (the keeper, 11-04). Show notes were removed 12-25 (the keeper's call).
         self.genre = " ".join(str(genre or "").split())
-        self.notes = clip_notes(notes)
 
     def about(self) -> str:
-        parts = [f"Genre: {self.genre}."] if self.genre else []
-        if self.notes:
-            parts.append(f"Show notes: {self.notes}")
-        return " ".join(parts)
-
-    def set_notes(self, notes: str) -> str:
-        """New show notes (between acts); empty clears them. Says what the model will get."""
-        self.notes = clip_notes(notes)
-        self.say(f"(pictures: show notes now: {self.notes})" if self.notes else "(pictures: show notes cleared)")
-        return self.notes
+        return f"Genre: {self.genre}." if self.genre else ""
 
     # ------------------------------------------------------------------ the projectionist's knob
     def set_pace(self, pace: int) -> int:

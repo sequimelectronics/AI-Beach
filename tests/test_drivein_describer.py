@@ -308,7 +308,7 @@ class PictureLoopTests(unittest.TestCase):
         self.assertEqual(describer.with_context("Describe it.", "  "), "Describe it.")
         self.assertLessEqual(len(describer.with_context("x", "y" * 5000)), describer.CONTEXT_MAX + 200)
         # The projectionist's genre + show notes come first, labeled, and capped.
-        p = describer.with_context("Describe it.", "Watch the doohicky.", "Genre: Whatsit. Show notes: a doohicky.")
+        p = describer.with_context("Describe it.", "Watch the doohicky.", "Genre: Whatsit.")
         self.assertLess(p.index("About this show"), p.index("for context only"))
         self.assertIn("describe only what is in the picture now", p)
         self.assertIn("never repeat or mention these words", p)   # the keeper, 12-24: "as shown in the show notes"
@@ -335,21 +335,17 @@ class PictureLoopTests(unittest.TestCase):
         self.now[0] = 30
         self.assertIsNotNone(L.step())
 
-    def test_genre_and_show_notes_reach_every_look(self):
+    def test_the_genre_reaches_every_look_and_show_notes_are_gone(self):
         import seeing
         L = seeing.PictureLoop(grab=lambda: self.picture, describer=self.Fake(), send=lambda lines: True,
-                               clock=lambda: self.now[0], say=lambda m: None, genre="  Whatsit ",
-                               notes=" ".join(["doohicky"] * 40))
-        self.assertEqual(L.about(), "Genre: Whatsit. Show notes: " + " ".join(["doohicky"] * 25))   # 25 words at most
-        L.step()
-        self.assertEqual(self.abouts[-1], L.about())
-        L.set_notes("A doohicky stands on the stage.")                # between acts
-        self.now[0] = 31
-        self.picture = self.scene(9)
-        L.step()
-        self.assertEqual(self.abouts[-1], "Genre: Whatsit. Show notes: A doohicky stands on the stage.")
-        L.set_notes("")
+                               clock=lambda: self.now[0], say=lambda m: None, genre="  Whatsit ")
         self.assertEqual(L.about(), "Genre: Whatsit.")
+        L.step()
+        self.assertEqual(self.abouts[-1], "Genre: Whatsit.")
+        self.assertFalse(hasattr(L, "set_notes"))                  # the keeper, 12-25: removed
+        with self.assertRaises(TypeError):
+            seeing.PictureLoop(grab=lambda: self.picture, describer=self.Fake(), send=lambda lines: True,
+                               notes="a doohicky")
 
     def test_the_change_prompt_has_no_example_people(self):
         # Tested 11-03: an example person in the prompt ("the woman in the red dress") was described 8 times in a show

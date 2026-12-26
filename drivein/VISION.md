@@ -16,7 +16,7 @@ It's optional. Without a `"vision"` section in `projector.json`, the Drive-In wo
 
 - [How it works](#how-it-works)
 - [Choose your setup (one model, or two)](#choose-your-setup)
-- [Genre and show notes (optional)](#genre-and-show-notes)
+- [Genre (optional)](#genre)
 - [Listening: sounds, and voice changes (optional)](#listening)
 - [Using your own model instead](#using-your-own-model-instead)
 - [Settings reference](#settings-reference)
@@ -154,21 +154,16 @@ only sees; for listening, use the small sound-event model (no video memory at al
 
 No graphics card, either way? Add `"gpu_layers": 0` (and use the CPU build of llama.cpp).
 
-## Genre and show notes
+## Genre
 
-Two optional questions when a show starts (Enter skips them), so the model knows what it's looking at:
+One optional question when a show starts (Enter skips it), so the model knows what it's looking at: a word or two,
+like documentary, cooking or magic. Without it, small models read every stage as a rock concert (a saw became "an
+electric guitar", the props "speakers"). You can also set `"genre"` under `"vision"` in `projector.json` as the
+starting answer.
 
-- **Genre:** a word or two, like documentary, cooking or magic. Without it, small models read every stage as a rock
-  concert (a saw became "an electric guitar", the props "speakers").
-- **Show notes:** at most 25 words about **what is on stage, not what happens**. Change them between acts: press
-  **N** in the projector's window, type the new notes, Enter (an empty Enter clears them, Esc keeps the old ones).
-  You can also set `"genre"` and `"notes"` under `"vision"` in `projector.json` as the starting answers.
-
-Why "not what happens": we tested a magic act both ways. Notes that told the ending ("they walk into the fan, vanish
-and reappear in the audience") made the model announce the ending from the very first frame, over and over, even on
-the title card, and adding "keep the suspense" didn't stop it. Notes about the setup only ("A giant rotating fan forms
-one wall of a lit box; two dancers.") got the fan named in most lines and spoiled nothing. Write them like a stage
-direction, not a plot summary.
+There used to be show notes too (a short description of what's on stage). They were taken out: models repeated them
+as if they had seen them, one set of notes only fits a show with one scene, and the person running the projector
+naturally assumes the watchers can see what was typed (they can't).
 
 ## Listening
 
@@ -460,4 +455,4 @@ narration carried the history. Two things we measured on it:
 | No `(seen)` lines for a shared tab | The tab must stay visible enough for the browser to draw it; a paused, blank or black picture is skipped on purpose. |
 | The same line keeps coming | Near-repeats of the last three lines are dropped already; lower the pace for a slow show. |
 | Names slip through | Check your own prompt keeps the no-names line; add the show's real names to `"words"` only if the show itself says them. |
-| Descriptions invent things | Add a genre and show notes, lower the pace, or try the other setup's model. |
+| Descriptions invent things | Add a genre, lower the pace, or try the other setup's model. |

@@ -37,38 +37,29 @@ except ImportError:
 
 
 class ProjectorTests(unittest.TestCase):
-    def test_new_show_notes_typed_between_acts(self):
-        # The keeper (11-04): show notes "one piece at a time". N starts typing, Enter sets, Esc cancels; + and - still
-        # work when not typing, and are just text while typing.
+    def test_only_the_pace_keys_do_anything(self):
+        # + and - change the pace (the keeper, 11-03). Show notes (N) were removed 12-25 (the keeper's call): N and
+        # other keys do nothing now, and the projector never asks for notes.
         import contextlib
         import io
         import projector
 
         class Loop:
-            pace, notes = 3, "old"
+            pace = 3
 
             def set_pace(self, p):
                 self.pace = p
 
-            def set_notes(self, n):
-                self.notes = n
-
         loop, out = Loop(), io.StringIO()
         with contextlib.redirect_stdout(out):
-            for k in "+N":
+            for k in "+NA\r":
                 projector.handle_key(loop, k)
-            for k in "A doohicky+\bx":
-                projector.handle_key(loop, k)
-            projector.handle_key(loop, "\r")
-            self.assertEqual((loop.pace, loop.notes), (4, "A doohickyx"))
-            for k in "N" + "gone" + "\x1b":
-                projector.handle_key(loop, k)
-            self.assertEqual(loop.notes, "A doohickyx")                # Esc kept them
-            projector.handle_key(loop, "N")
-            projector.handle_key(loop, "\r")
-            self.assertEqual(loop.notes, "")                           # an empty Enter clears them
+            self.assertEqual(loop.pace, 4)
             projector.handle_key(loop, "-")
             self.assertEqual(loop.pace, 3)
+        self.assertEqual(out.getvalue(), "")
+        self.assertNotIn("notes", PROJ.read_text(encoding="utf-8").split("def ask_about", 1)[1].split("\ndef ", 1)[0]
+                         .split('"""', 2)[2])                       # the question itself is gone
 
     def test_it_can_only_ever_capture_one_program(self):
         # Pharos (11-01): no whole-computer or microphone path at all, so there is nothing to fall back to.

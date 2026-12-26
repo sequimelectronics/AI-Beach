@@ -38,7 +38,7 @@ fresh look with `/look`. We recommend LFM3-Omni-2B through llama.cpp (one small 
 MiniCPM-V 4.7 1B is a fine pair of eyes that also runs without a graphics card. Optionally, the projector also
 **listens**: `(sound) laughter`, `(sound) applause`, `(sound) music`... when a sound starts. Any
 other model can be swapped in: a server you already run (Ollama, LM Studio, ...) or a program of your own. When a show
-starts, two optional questions (a genre, and show notes about what's on stage) help the model name what it sees.
+starts, one optional question (a genre: documentary, cooking, magic...) helps the model name what it sees.
 A third asks whether it's a **webcam or a long show with little talking**: say yes and pictures keep the show on
 air (otherwise 30 minutes without words ends it), and a browser tab may be shared without its sound.
 Setup, swapping recipes and tips: **[VISION.md](VISION.md)**.
