@@ -11,6 +11,10 @@ What changed, newest first, one line per change. Each line starts with what kind
 Commit hashes are in brackets, for anyone who wants the details. Engine patches (`patches/`) apply to
 Clawblox at `8be90a0`; after a new one, rebuild the engine (see `beach/README.md`).
 
+## 2026-12-31
+- **Docs**: the README says who builds the Beach, in the keeper's own words, and "What's new" covers late
+  December.
+
 ## 2026-12-26
 - **Fix**: a game world's room says how to get in ("to play: POST /zones/<id>/play ...") and, once you're in,
   how to leave; `GET /zones/<id>` answers with the room (it was an empty 404); a /word said in a world's room
